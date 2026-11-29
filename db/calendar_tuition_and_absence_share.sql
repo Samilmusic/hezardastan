@@ -237,9 +237,9 @@ begin
  if kind='cafe' and points+coalesce((select sum(q.points) from public.notex_requests q where q.id is distinct from ignore_request and q.profile_id=s.profile_id and q.kind='cafe' and q.status<>'rejected' and (q.created_at at time zone 'Asia/Tehran')::date between (select starts_on from public.academy_months where (now() at time zone 'Asia/Tehran')::date between starts_on and ends_on) and (select ends_on from public.academy_months where (now() at time zone 'Asia/Tehran')::date between starts_on and ends_on)),0)>policy.cafe_monthly then raise exception 'سقف ماهانه کافه تکمیل شده است';end if;
  elsif kind='tuition' then
  select * into strict m from public.monthly_tuition where id=(data->>'tuition_id')::uuid and student_id=s.id and published;
- if m.paid<>array[false,false,false,false] or exists(select 1 from public.monthly_receipts where tuition_id=m.id and status in('pending','approved')) then raise exception 'ماه دارای پرداخت یا رسید است؛ ماه آینده بدون رسید انتخاب شود';end if;
+ if m.paid<>array_fill(false,array[cardinality(m.dates)]) or exists(select 1 from public.monthly_receipts where tuition_id=m.id and status in('pending','approved')) then raise exception 'ماه دارای پرداخت یا رسید است؛ ماه آینده بدون رسید انتخاب شود';end if;
  points:=(data->>'points')::bigint;value:=points*1000;expected:=cardinality(m.dates)*(round(m.session_price*(100-coalesce(m.discount_percent,0))/100.0)-m.notex_credit/m.credit_session_count);
- if points<=0 or value>floor(expected*policy.tuition_cap) or expected-value<greatest(1200000,4*m.session_price*0.75) then raise exception 'تعداد امتیاز از سقف مجاز شهریه این ماه بیشتر است';end if;keys:=array_append(keys,'redeem:'||m.id::text);
+ if points<=0 or value>floor(expected*policy.tuition_cap) or expected-value<greatest(1200000,cardinality(m.dates)*m.session_price*0.75) then raise exception 'تعداد امتیاز از سقف مجاز شهریه این ماه بیشتر است';end if;keys:=array_append(keys,'redeem:'||m.id::text);
  else raise exception 'نوع عملیات معتبر نیست';end if;
  if points is null or points<=0 then raise exception 'امتیاز معتبر نیست';end if;
  if exists(select 1 from academy_private.notex_sources where source_key=any(keys) and request_id is distinct from ignore_request) then raise exception 'برای این ماه قبلاً پاداش یا مصرف رزرو شده است';end if;
@@ -247,24 +247,27 @@ begin
 end$function$
 
 ;
--- Append only a missing fifth occurrence when the existing dates are an exact prefix.
--- Retain index meaning for existing receipts and every existing paid flag.
-with expanded as (
- select t.id,array_agg(d::date order by d) as ds
- from public.monthly_tuition t join public.students s on s.id=t.student_id
- join public.academy_months m on m.key=t.month_key
- cross join lateral generate_series(m.starts_on::timestamp,m.ends_on::timestamp,interval '1 day') d
- where t.month_key>='1405/09' and s.archived_at is null and extract(dow from d)=extract(dow from t.dates[1])
- group by t.id
-), targets as (
- select t.id,e.ds from public.monthly_tuition t join expanded e on e.id=t.id
- where cardinality(t.dates)=4 and cardinality(e.ds)=5 and t.dates=e.ds[1:4]
-)
-update public.monthly_tuition t set dates=x.ds,paid=t.paid||false from targets x where t.id=x.id;
--- Reprice absences with the same audited mechanism as completed sessions.
-do $fix$ declare t record;begin
- for t in select distinct mt.id from public.monthly_tuition mt join public.academy_months m on m.key=mt.month_key
- join public.sessions c on c.student_id=mt.student_id and (c.starts_at at time zone 'Asia/Tehran')::date between m.starts_on and m.ends_on
- where mt.published and c.status='absent' loop
- perform academy_private.reprice_teacher_month(t.id,'student_absence_share_policy');end loop;
-end $fix$;
+CREATE OR REPLACE FUNCTION academy_private.notex_grade_queue()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare s public.students;m public.monthly_tuition;average numeric;n integer;points bigint;rid uuid;q jsonb;k text;payload jsonb;
+begin
+ select * into s from public.students where id=new.student_id and archived_at is null;
+ if not found or s.user_id is null or not exists(select 1 from public.notex_policy where id and enabled) then return new;end if;
+ perform pg_advisory_xact_lock(hashtextextended(s.profile_id::text,28));
+ for m in select * from public.monthly_tuition where student_id=s.id and published and new.lesson_date=any(dates) loop
+ k:='grade:'||m.id::text;if exists(select 1 from academy_private.notex_sources where source_key=k) then continue;end if;
+ select avg(r.score),count(distinct r.lesson_date) into average,n from public.lesson_reviews r join public.sessions c on c.id=r.session_id and c.student_id=r.student_id and c.status='completed' where r.student_id=s.id and r.lesson_date=any(m.dates) and r.lesson_date=(c.starts_at at time zone 'Asia/Tehran')::date and r.lesson_date<=(now() at time zone 'Asia/Tehran')::date;
+ if n<>cardinality(m.dates) or average<8 then continue;end if;
+ points:=case when average>=9 then 40 else 20 end;
+ payload:=jsonb_build_object('student_id',s.id,'tuition_ids',jsonb_build_array(m.id));
+ q:=jsonb_build_object('student_id',s.id,'profile_id',s.profile_id,'kind','grade','points',points,'value_toman',points*1000,'source_keys',jsonb_build_array(k),'data',payload,'catalog_name',null,'price',null,'remaining_cash',null);
+ insert into public.notex_requests(user_id,profile_id,student_id,kind,data,points,value_toman,request_key) values(s.user_id,s.profile_id,s.id,'grade',q,points,points*1000,gen_random_uuid()) returning id into rid;
+ insert into academy_private.notex_sources values(k,rid);
+ insert into public.academy_activity(actor,action,entity_id,details) values(auth.uid(),'notex_grade_queued',rid,jsonb_build_object('student_id',s.id,'points',points));
+ end loop;return new;
+end$function$
+;
