@@ -1,0 +1,38 @@
+{
+  "name": "avaye-hezardastan-film",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cinematic brand film for Avaye Hezardastan Music & Art Academy (Remotion)",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "capture": "node capture/capture.mjs",
+    "audio": "python3 audio/build.py",
+    "assets": "node scripts/prepare-assets.mjs",
+    "still": "remotion still src/index.ts",
+    "render:preview": "node scripts/render.mjs preview",
+    "render:main": "node scripts/render.mjs main",
+    "render:reel": "node scripts/render.mjs reel",
+    "render:story": "node scripts/render.mjs story",
+    "render:thumb": "node scripts/render.mjs thumb"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/bundler": "^4.0.548",
+    "@remotion/cli": "^4.0.548",
+    "@remotion/media-utils": "^4.0.548",
+    "@remotion/renderer": "^4.0.548",
+    "@remotion/three": "^4.0.548",
+    "gsap": "^3.15.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.548",
+    "sharp": "^0.35.6",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2"
+  }
+}
