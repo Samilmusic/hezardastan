@@ -30,7 +30,7 @@ export const Scene5Ecosystem: React.FC = () => {
   ROLES.forEach((r, i) => { const a = i * 4, z = arc(r.x).z;
     pk.push([a + 0.25, [r.x + 0.55, 0.12, z + 6.4], 'power3.inOut'], [a + 3.0, [r.x - 0.45, 0.02, z + 5.9], 'sine.inOut']);
     lk.push([a + 0.25, [r.x - 0.1, 0.02, z - 0.4], 'power3.inOut'], [a + 3.0, [r.x - 0.2, 0.0, z - 0.4], 'sine.inOut']); });
-  pk.push([16.6, [0, 1.6, 22.5], 'power3.inOut'], [20.6, [0, 2.2, 24.5], 'sine.out']); lk.push([16.6, [0, -0.1, 0], 'power3.inOut']);
+  pk.push([16.6, [0, 1.6, 22.5], 'power3.inOut'], [20.6, [0, 2.2, 24.5], 'sine.out']); lk.push([16.6, [0, 0.45, 0], 'power3.inOut']);
   const p = vkeys(t, pk), l = vkeys(t, lk);
   const cam: CamState = {pos: [p[0] + noise1(t * 0.3, 1) * 0.03, p[1] + noise1(t * 0.26, 2) * 0.02, p[2]], look: [l[0], l[1], l[2]], fov: 30};
   const C3 = makeCam(cam, aspect);
