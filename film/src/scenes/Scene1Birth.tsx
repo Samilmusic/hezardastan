@@ -127,7 +127,7 @@ export const Scene1Birth: React.FC<{T?: S1Timing; tagline?: boolean; songOffset?
     {/* the real logo resolves out of the particles */}
     <Img src={staticFile('brand/logo.jpg')} style={{position: 'absolute', width: logoPx, height: logoPx, left: width / 2 - logoPx / 2, top: logoY * height - logoPx / 2, mixBlendMode: 'screen', opacity: lockFade * fadeOut, transform: `scale(${1 + (1 - lockFade) * 0.012 + (1 - fadeOut) * 0.9})`, filter: `brightness(${1 + flash * 0.9}) blur(${(1 - lockFade) * 6 + (1 - fadeOut) * 10}px)`}}/>
     <AbsoluteFill style={{background: `radial-gradient(circle at 50% ${logoY * 100}%, rgba(255,214,140,${flash * 0.28}), transparent 55%)`, mixBlendMode: 'screen'}}/>
-    {tagline && <Tagline text="هر استعداد، آوایی برای شنیدن دارد" t={t} inAt={T.lock + 0.25} outAt={T.out - 0.25} y={vert ? 0.71 : 0.885} size={vert ? 0.04 : 0.043}/>}
+    {tagline && <Tagline text="هر استعداد، آوایی برای شنیدن دارد" t={t} inAt={T.lock - 0.6} outAt={T.out + 0.4} y={vert ? 0.71 : 0.885} size={vert ? 0.04 : 0.043}/>}
   </AbsoluteFill>;
 };
 
