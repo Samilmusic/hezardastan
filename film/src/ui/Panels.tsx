@@ -22,6 +22,16 @@ export const ShotSeq: React.FC<{ids: string[]; at: number[]; t: number; w: numbe
   </div>
 );
 
+/** A region of a captured screen (e.g. the assistant panel of a desktop portal capture), cross-dissolved through interaction steps. */
+export const CropSeq: React.FC<{ids: string[]; at: number[]; t: number; rect: [number, number, number, number]; w: number; dur?: number}> = ({ids, at, t, rect, w, dur = 0.35}) => {
+  const {captures} = useAssets(); const k = w / rect[2], h = rect[3] * k;
+  return <div style={{width: w, height: h, position: 'relative', overflow: 'hidden', background: '#f3ead9'}}>
+    {ids.map((id, i) => { const c = captures[id]; const a = i === 0 ? 1 : tw(t, at[i], at[i] + dur, 'power2.out'); const hidden = i < ids.length - 1 && t > at[i + 1] + dur;
+      if (!c) return <div key={id} style={{position: 'absolute', inset: 0, color: '#f33', fontSize: w * 0.05}}>missing: {id}</div>;
+      return a > 0 && !hidden ? <Img key={id + i} src={capUrl(c)} style={{position: 'absolute', left: -rect[0] * k, top: -rect[1] * k, width: c.w * k, height: c.h * k, opacity: a}}/> : null; })}
+  </div>;
+};
+
 /** Premium floating display: thin dark-metal bezel, gold hairline, glass sheen that travels with the camera. */
 export const Display: React.FC<{w: number; h: number; children: React.ReactNode; sheen?: number; glow?: number; bezel?: number; radius?: number; dim?: number}> = ({w, h, children, sheen = 0.5, glow = 0.5, bezel, radius, dim = 0}) => {
   const b = bezel ?? w * 0.008, r = radius ?? w * 0.014;

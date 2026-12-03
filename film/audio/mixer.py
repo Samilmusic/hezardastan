@@ -22,7 +22,7 @@ TRACKS = {
     'strings':  ('music', 0.0, 0.38, 0.00, 0.0),
     'ost':      ('music', 0.0, 0.24, 0.10, 0.0),
     'pad':      ('music', 0.0, 0.25, 0.00, 0.0),
-    'sub':      ('music', 0.0, 0.00, 0.00, 0.0),
+    'sub':      ('music', -3.0, 0.00, 0.00, 0.0),
     'pulse':    ('music', 0.0, 0.14, 0.06, 0.0),
     'glass':    ('music', 0.0, 0.50, 0.00, 0.0),
     'drums':    ('music', 0.0, 0.22, 0.06, 0.0),
@@ -34,7 +34,7 @@ TRACKS = {
 }
 FX = {
     'tar': I.tar_body,
-    'bird_far': lambda x: lp(x, 4200, 2) * 0.22,
+    'bird_far': lambda x: lp(x, 4200, 2) * 0.07,
     'bird': lambda x: hp(x, 1200, 2),
     'ney': lambda x: hp(x, 220, 2),
     'ney_far': lambda x: lp(hp(x, 300, 2), 5000, 1),
@@ -144,7 +144,7 @@ def limit_gain(x, ceil):
     return g1 * g2
 
 
-def master(stems, T, target=-14.0, tp_max_db=-1.1, fade_out=1.0, log=print):
+def master(stems, T, target=-14.0, tp_max_db=-1.1, fade_out=1.0, log=print, ride=None):
     """Linear EQ per stem, then one shared gain curve (leveler + limiter) so stems still sum to the master."""
     n = n_(T)
     proc = {}
@@ -152,22 +152,16 @@ def master(stems, T, target=-14.0, tp_max_db=-1.1, fade_out=1.0, log=print):
         y = hp(x, 28, 2)
         y = peak_eq(y, 280, -2.0, 0.8)
         y = peak_eq(y, 3200, 1.0, 0.8)
-        y = shelf(y, 9500, 1.5, high=True)
+        y = shelf(y, 8500, 3.0, high=True)
         # mono-compatible lows: collapse below ~120 Hz to mono
         lo = lp(y, 120, 2)
         y = y - lo + lo.mean(axis=1, keepdims=True)
         y = y - y.mean(axis=0, keepdims=True) * 0  # (DC already removed by the 28 Hz high-pass)
         proc[k] = y
     mix = sum(proc.values())
-    # slow leveler: tame the loudest section a little so the quiet organic opening survives phone speakers
-    ms = (mix ** 2).mean(axis=1)
-    sos_ = signal.butter(1, 1.2 / (SR / 2), 'low', output='sos')
-    lvl = 10 * np.log10(np.maximum(signal.sosfiltfilt(sos_, ms), 1e-12))
-    top = np.percentile(lvl, 97)
-    thr = top - 9.0
-    gdb = -np.maximum(lvl - thr, 0) * (1 - 1 / 1.7)
-    # gentle upward lift of very quiet passages (max +5 dB)
-    gdb += np.clip((thr - 14.0 - lvl) * 0.35, 0, 5.0)
+    # section fader ride (dB breakpoints) instead of an automatic leveler: keeps the dramatic arc intentional
+    tt0 = np.arange(n) / SR
+    gdb = np.interp(tt0, [p[0] for p in ride], [p[1] for p in ride]) if ride else np.zeros(n)
     lev = 10 ** (gdb / 20)
     tt = np.arange(n) / SR
     edge = np.clip(tt / 0.02, 0, 1)
@@ -189,7 +183,7 @@ def master(stems, T, target=-14.0, tp_max_db=-1.1, fade_out=1.0, log=print):
         G *= 10 ** ((target - L) / 20)
     total = lev * G * lg
     gr = 20 * np.log10(lg.min())
-    log(f'  master: LUFS {L:.2f}  TP {tp:.2f} dBTP  max limiter GR {gr:.1f} dB  leveler range {gdb.min():.1f}..{gdb.max():.1f} dB')
+    log(f'  master: LUFS {L:.2f}  TP {tp:.2f} dBTP  max limiter GR {gr:.1f} dB  ride range {gdb.min():.1f}..{gdb.max():.1f} dB')
     outs = {k: v * total[:, None] for k, v in proc.items()}
     full = sum(outs.values())
     sil = n_(0.15)

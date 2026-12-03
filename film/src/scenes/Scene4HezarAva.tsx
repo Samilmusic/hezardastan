@@ -6,7 +6,7 @@ import {Nightingale, restPose} from '../three/Nightingale';
 import {MorphCloud} from '../three/MorphCloud';
 import {Stage3D} from '../ui/Stage3D';
 import {Obj3D} from '../ui/World3D';
-import {Display, Phone, ShotSeq, phoneH} from '../ui/Panels';
+import {CropSeq, Display, Phone, ShotSeq, phoneH} from '../ui/Panels';
 import {Tagline} from '../ui/Tagline';
 import {SH} from '../lib/shots';
 import {C, FONT_DISPLAY, FONT_TEXT} from '../lib/theme';
@@ -38,8 +38,8 @@ export const Scene4HezarAva: React.FC = () => {
   }, []);
 
   // ---- camera: wide → the guide on a phone → the student's portal → the whole family of roles
-  const p = vkeys(t, [[0, [0.4, 0.5, 9.5]], [2.6, [0.3, 0.05, 4.9], 'power2.inOut'], [7.4, [0.05, 0.0, 4.5], 'sine.inOut'], [8.3, [3.2, 0.02, 5.6], 'power3.inOut'], [12.4, [3.5, 0.0, 5.2], 'sine.inOut'], [13.4, [1.65, 0.25, 12.6], 'power3.inOut'], [17.6, [1.65, 0.2, 11.8], 'sine.out']]);
-  const l = vkeys(t, [[0, [0, 0.4, 0]], [2.6, [0, 0.12, 0], 'power2.inOut'], [7.4, [0, 0.1, 0]], [8.3, [3.3, 0.12, 0], 'power3.inOut'], [12.4, [3.3, 0.1, 0]], [13.4, [1.65, 0.2, 0], 'power3.inOut']]);
+  const p = vkeys(t, [[0, [0.4, 0.5, 9.5]], [2.6, [0.3, 0.05, 4.9], 'power2.inOut'], [7.4, [0.05, 0.0, 4.5], 'sine.inOut'], [8.3, [1.8, -0.02, 5.4], 'power3.inOut'], [12.4, [2.05, -0.05, 4.9], 'sine.inOut'], [13.4, [0.95, -0.12, 8.7], 'power3.inOut'], [17.6, [0.95, -0.12, 8.2], 'sine.out']]);
+  const l = vkeys(t, [[0, [0, 0.4, 0]], [2.6, [0, 0.12, 0], 'power2.inOut'], [7.4, [0, 0.1, 0]], [8.3, [1.9, -0.05, 0], 'power3.inOut'], [12.4, [1.9, -0.08, 0]], [13.4, [0.95, -0.12, 0], 'power3.inOut']]);
   const cam: CamState = {pos: [p[0] + noise1(t * 0.3, 1) * 0.02, p[1] + noise1(t * 0.26, 2) * 0.015, p[2]], look: [l[0], l[1], l[2]], fov: 30};
 
   // ---- bird flight in, then light
@@ -52,7 +52,7 @@ export const Scene4HezarAva: React.FC = () => {
   const dis = seg(t, 1.75, 2.4), bu = S.bird.material.uniforms;
   bu.uDissolve.value = dis; bu.uGold.value = 0.25 + dis * 0.7; bu.uTrans.value = 1; bu.uKeyDir.value.copy(LIGHT.clone().sub(path).normalize()); bu.uRim.value = 4; bu.uExposure.value = 1.15 * seg(t, 0, 0.5);
   S.bird.group.visible = dis < 0.999;
-  const halo = vkeys(t, [[0, [0, 1.42, 0.15, 0.2]], [7.4, [0, 1.42, 0.15, 0.2]], [8.3, [3.3, 1.28, 0.2, 0.2], 'power3.inOut'], [12.4, [3.3, 1.28, 0.2, 0.2]], [13.4, [1.65, 2.05, 0.4, 0.36], 'power3.inOut']]);
+  const halo = vkeys(t, [[0, [0, 1.42, 0.15, 0.2]], [7.4, [0, 1.42, 0.15, 0.2]], [8.3, [0.85, 0.75, 0.2, 0.2], 'power3.inOut'], [12.4, [0.85, 0.75, 0.2, 0.2]], [13.4, [0.95, 1.62, 0.4, 0.2], 'power3.inOut']]);
   const cu = S.cloud.mat.uniforms, hs = halo[3] * (1 + blip * 0.14 + rms * 0.06);
   cu.uMA.value.copy(S.bird.group.matrixWorld);
   cu.uMB.value.compose(new THREE.Vector3(halo[0], halo[1], halo[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, t * 0.25)), new THREE.Vector3(hs, hs, hs));
@@ -64,6 +64,10 @@ export const Scene4HezarAva: React.FC = () => {
     <div style={{direction: 'rtl', textAlign: 'center', width: '100%'}}><span style={{fontFamily: FONT_DISPLAY, fontWeight: 600, fontSize: 84, color: C.goldHi}}>{text}</span><span style={{fontFamily: FONT_TEXT, fontWeight: 300, fontSize: 46, color: C.cream, opacity: 0.7, marginRight: 34}}>{sub}</span></div>
   </Obj3D>;
   const wide = seg(t, 12.6, 13.6);
+  const cw = 1272, chh = 2083;
+  const card = (x: number, inAt: number, ry: number, z: number, ids: string[], at: number[]) => <Obj3D pos={[x, -0.1 - (1 - panel(inAt)) * 0.35, z]} rot={[0, ry, 0]} w={cw + 36} h={chh + 36} worldW={1.5} opacity={seg(t, inAt, inAt + 0.6)}>
+    <Display w={cw + 36} h={chh + 36} bezel={18} radius={56} sheen={0.2 + t * 0.04} glow={1 + blip} dim={0.07}><CropSeq ids={ids} at={at} t={t} rect={SH.chatRect} w={cw}/></Display>
+  </Obj3D>;
   return <Stage3D cam={cam}
     gl={<>
       <Backdrop time={t + 40} aspect={aspect} glow={[0.5, 0.2]} glowCol="#d9a04a" glowI={0.26 + blip * 0.16 + rms * 0.1} shafts={0.5 + blip * 0.3} fog={0.32} fogCol="#1d1510" top="#020202" bottom="#070504"/>
@@ -71,25 +75,19 @@ export const Scene4HezarAva: React.FC = () => {
       <primitive object={S.bird.group}/>
     </>}
     glOver={<><primitive object={S.cloud.points}/></>}
-    over={<Tagline text="هزارآوا؛ همراه هوشمند شما در مسیر موسیقی" t={t} inAt={13.7} outAt={16.4} y={0.905} size={0.042}/>}>
+    over={<Tagline text="هزارآوا؛ همراه هوشمند شما در مسیر موسیقی" t={t} inAt={13.7} outAt={16.4} y={0.93} size={0.04}/>}>
     {/* visitor: «کشف ساز» guide on a phone */}
     <Obj3D pos={[0, -0.22 - (1 - panel(2.3)) * 0.4, 0]} rot={[0, -0.06 + wide * 0.02, 0]} w={pw} h={ph} worldW={1.08} opacity={seg(t, 2.3, 2.9)}>
-      <Phone w={pw} sheen={0.2 + t * 0.04} glow={1 + blip}>{(sw, sh) => <ShotSeq ids={SH.guide} at={[0, 3.0, 5.5, 7.0]} t={t} w={sw} h={sh}/>}</Phone>
+      <Phone w={pw} sheen={0.2 + t * 0.04} glow={1 + blip}>{(sw, sh) => <ShotSeq ids={SH.guide} at={[0, 3.0, 5.5, 6.5]} t={t} w={sw} h={sh}/>}</Phone>
     </Obj3D>
-    {/* student: next class + tuition from the portal assistant */}
-    <Obj3D pos={[3.3, -0.2 - (1 - panel(7.5)) * 0.3, 0]} rot={[0, -0.05 - wide * 0.12, 0]} w={dw + 40} h={dh + 40} worldW={2.75} opacity={seg(t, 7.5, 8.2)}>
-      <Display w={dw + 40} h={dh + 40} bezel={20} sheen={0.2 + t * 0.04} glow={1 + blip}><ShotSeq ids={SH.studentChat} at={[0, 10.5]} t={t} w={dw} h={dh}/></Display>
-    </Obj3D>
-    {/* teacher + management */}
-    <Obj3D pos={[-3.3, -0.2 - (1 - panel(13.0)) * 0.4, 0.3]} rot={[0, 0.22, 0]} w={dw + 40} h={dh + 40} worldW={2.75} opacity={seg(t, 13.0, 13.5)}>
-      <Display w={dw + 40} h={dh + 40} bezel={20} sheen={0.3 + t * 0.03} glow={1}><ShotSeq ids={SH.teacherChat} at={[0]} t={t} w={dw} h={dh}/></Display>
-    </Obj3D>
-    <Obj3D pos={[6.6, -0.2 - (1 - panel(15.0)) * 0.4, 0.3]} rot={[0, -0.3, 0]} w={dw + 40} h={dh + 40} worldW={2.75} opacity={seg(t, 15.0, 15.5)}>
-      <Display w={dw + 40} h={dh + 40} bezel={20} sheen={0.4 + t * 0.03} glow={1}><ShotSeq ids={SH.adminChat} at={[0]} t={t} w={dw} h={dh}/></Display>
-    </Obj3D>
+    {/* student: next class + tuition, answered by the portal assistant */}
+    {card(1.9, 7.5, -0.05 - wide * 0.1, 0, SH.studentChat, [0, 9.0, 10.5, 11.7, 13.0])}
+    {/* teacher: session share and settlements · management: ranged financial report */}
+    {card(-1.9, 13.0, 0.2, 0.25, SH.teacherChat, [0, 14.2])}
+    {card(3.8, 15.0, -0.28, 0.25, SH.adminChat, [0, 15.9])}
     {lab('بازدیدکننده', 'کشف ساز', 0, -1.52, wide)}
-    {lab('هنرجو', 'کلاس و شهریه', 3.3, -1.22, wide)}
-    {lab('استاد', 'برنامه و سهم جلسات', -3.3, -1.22, wide * panel(13.0))}
-    {lab('مدیریت', 'گزارش و درخواست‌ها', 6.6, -1.22, wide * panel(15.0))}
+    {lab('هنرجو', 'کلاس و شهریه', 1.9, -1.52, wide)}
+    {lab('استاد', 'سهم و تسویه', -1.9, -1.52, wide * panel(13.0))}
+    {lab('مدیریت', 'گزارش مالی بازه', 3.8, -1.52, wide * panel(15.0))}
   </Stage3D>;
 };

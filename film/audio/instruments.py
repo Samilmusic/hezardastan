@@ -80,7 +80,7 @@ def violin(notes, seed=0, vib=1.0):
             pc += iv * np.exp(-tt / tau) * (1.0 if abs(iv) <= 7 or 'p' in fl else 0.25)
         else:
             pc += -0.3 * np.exp(-tt / 0.05)
-        depth = np.clip((tt - 0.10) / 0.28, 0, 1) * (0.30 if d > 0.3 else 0.08) * vib * (0.6 + 0.5 * v)
+        depth = np.clip((tt - 0.10) / 0.28, 0, 1) * (0.20 if d > 0.3 else 0.06) * vib * (0.6 + 0.5 * v)
         depth *= 1 - 0.5 * np.clip((tt - d) / rel, 0, 1)
         rate_hz = 5.7 + 0.5 * lpnoise(rng, nn, 2.0) + 0.6 * v
         vph = TAU * np.cumsum(rate_hz) / SR + rng.uniform(0, TAU)
@@ -98,7 +98,7 @@ def violin(notes, seed=0, vib=1.0):
         x = np.clip(tt / max(d, 1e-3), 0, 1)
         env *= 0.72 + 0.28 * np.sin(np.pi * np.clip(x * 0.85 + 0.05, 0, 1)) if d > 0.35 else 1.0
         env *= np.where(tt > d, 0.5 + 0.5 * np.cos(np.pi * np.clip((tt - d) / rel, 0, 1)), 1.0)
-        env *= 1 + 0.10 * depth[:nn] / 0.3 * np.sin(vph[:nn] + 0.6)
+        env *= 1 + 0.12 * depth[:nn] / 0.2 * np.sin(vph[:nn] + 0.6)
         # bow noise on attack
         bow = bp(rng.standard_normal(nn), 1800, 6000) * np.exp(-tt / 0.05) * (0.0 if legato else 0.012)
         y = (y * SAMPLE_GAIN['violin'] * (0.3 + 0.7 * v) + bow) * env
@@ -325,13 +325,13 @@ def ney(notes, seed=0, breath=1.0):
     # breath noise hugging the harmonics (ring-modulated narrow-band noise)
     pn = np.zeros(n)
     for k, w in ((1, 1.0), (2, 0.8), (3, 0.55), (4, 0.3)):
-        pn += w * lpnoise(rng, n, 220.0) * np.sin(k * ph + rng.uniform(0, TAU))
-    pn *= a_n ** 0.75 * 0.30 * breath
+        pn += w * lpnoise(rng, n, 130.0) * np.sin(k * ph + rng.uniform(0, TAU))
+    pn *= a_n ** 0.75 * 0.10 * breath
     # air stream
     air = bp(rng.standard_normal(n), 900, 7000, 1)
     air = peak_eq(air, 2600, 5.0, 1.0)
-    air *= (a_n ** 0.6 * 0.055 + chiff * 0.16) * breath
-    y = (tone * 0.5 + pn + air) * 0.4
+    air *= (a_n ** 0.6 * 0.03 + chiff * 0.10) * breath
+    y = (tone * 0.5 + pn + air) * 0.5
     y = peak_eq(y, 1500, 2.5, 1.2)
     y = lp(y, 7500, 2)
     return fade(y, 0.002, 0.05)

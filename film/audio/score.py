@@ -43,7 +43,7 @@ def pno(m, midi, t, dur, vel, track='piano', gain=1.0, ev=None):
         m.ev(t, 'note', ev)
 
 
-def bird(m, t, dur, style, gain=0.5, track='bird', p=0.0, events=True, phrase=True):
+def bird(m, t, dur, style, gain=0.32, track='bird', p=0.0, events=True, phrase=True):
     y, ev = I.bird_phrase(m.rng, dur, style)
     m.add(track, y, t, gain, p)
     if events:
@@ -235,7 +235,7 @@ def digital(m, t0, chords, melody, clicks=(), gain=1.0):
 def ai_scene(m, t0, t1, chords, blips, gain=1.0, flourish=1.0, ney_line=()):
     """airy + sparkling: soft e-piano arps, glassy plucks with echoes, heartbeat sub, message blips."""
     rng = m.rng
-    bird(m, t0, flourish, 'flourish', gain=0.42)
+    bird(m, t0, flourish, 'flourish', gain=0.3)
     pads(m, chords, lo=57, gain=0.36 * gain, bright=1900, attack=0.8, release=1.5, air=0.07, seed=40)
     for (t, name, d) in chords:
         ts = tones(name, 62)
@@ -359,16 +359,22 @@ def endcard(m, t, sig, chirp, answer=None, gain=1.0, hold=None):
         pno(m, MOTIF[i], ts, 1.5, 0.66 + 0.05 * i, gain=1.0 * gain)
         pno(m, MOTIF[i] - 12, ts, 1.5, 0.5, gain=0.6 * gain)
         m.ev(ts, 'signature', MOTIF_NAMES[i])
-    m.add('ney', I.ney(ns, seed=9), sig[0] - 0.03 - 0.035, 1.0 * gain, 0.0)   # soft attack leads so the tone speaks on time
+    m.add('ney', I.ney(ns, seed=9), sig[0] - 0.03 - 0.035, 1.25 * gain, 0.0)   # soft attack leads so the tone speaks on time
     pno(m, 38, sig[0], 2.0, 0.5, gain=0.7 * gain)
     y, _ = I.bird_phrase(m.rng, 0.2, 'chirp')
-    m.add('bird', y, chirp, 0.45)
+    m.add('bird', y, chirp, 0.32)
     m.ev(chirp, 'signature', 'chirp')
 
 
 # ------------------------------------------------------------------ the three cuts
+# master fader rides (seconds, dB) - shape the arc of each cut
+RIDES = {'main': [(0, -2), (3, -3.5), (5.8, -3.5), (6, -1), (11, -1), (12, 1), (24.5, 1), (25, -0.5), (40, 0), (56.5, 0), (57, 1.8),
+                  (75, 1.8), (75.3, 0), (76.8, 0), (77, -3), (83.9, -3), (84, -2.5), (87.4, -1), (90, -1)],
+         'reel30': [(0, -1), (4.9, -1), (5, 1.5), (10.9, 1.5), (11, -0.5), (17, 0), (30, 0)], 'story15': [(0, 0)]}
+
 def main_cut():
     m = Mix(90.0, seed=2026)
+    m.ride = RIDES['main']
     rng = m.rng
     # --- 0-12 organic opening
     air = I.night_air(rng, 92.0)
@@ -379,7 +385,7 @@ def main_cut():
     m.add('pad', I.pad([65, 69], 6.5, attack=2.0, release=2.0, bright=1100, seed=2), 4.5, 0.22)
     intro_ney(m, 4.0)
     for t, st in ((6.0, 'A'), (6.9, 'B'), (7.8, 'C')):
-        bird(m, t, 0.84, st, gain=0.5, p={'A': -0.1, 'B': 0.12, 'C': 0.0}[st])
+        bird(m, t, 0.84, st, gain=0.32, p={'A': -0.1, 'B': 0.12, 'C': 0.0}[st])
     m.duck(['pad'], 5.9, 8.7, -3.0)
     m.add('fx', I.flutter(rng, 8, 0.62), 9.0, 0.9)
     m.add('fx', I.whoosh(rng, 1.0, peak=0.35), 8.95, 0.35)
@@ -476,8 +482,8 @@ def main_cut():
     nl = [(79.0, 1.0, 74, .75, 's'), (80.0, .5, 76, .7), (80.5, .5, 74, .7), (81.0, 1.5, 74, .85, 's'), (82.5, .75, 73, .85),
           (83.25, .25, 76, .7), (83.5, .5, 73, .8), (84.0, 2.4, 74, .8, 's')]
     m.add('ney', I.ney(nl, seed=8), 0.0, 0.85, 0.2)
-    bird(m, 78.0, 0.9, 'A', gain=0.36, p=0.3)
-    bird(m, 80.5, 0.9, 'C', gain=0.36, p=-0.3)
+    bird(m, 78.0, 0.9, 'A', gain=0.24, p=0.3)
+    bird(m, 80.5, 0.9, 'C', gain=0.24, p=-0.3)
     m.add('riser', I.riser(rng, 1.0, tone=69, strength=0.5), 83.0, 0.5)
     # --- 84-90 logo, answer, signature
     endcard(m, 84.0, [87.5, 87.875, 88.25, 88.625], 88.94, answer=86.0)
@@ -487,21 +493,22 @@ def main_cut():
 
 def reel_cut():
     m = Mix(30.0, seed=3030)
+    m.ride = RIDES['reel30']
     rng = m.rng
     air = I.night_air(rng, 31.0)
     env = np.interp(np.arange(len(air)) / SR, [0, 0.15, 3, 5, 6, 26, 27, 30], [0, 1, 0.8, 0.3, 0, 0, 0.4, 0.3])
     m.add('air', air * env[:, None], 0.0, 1.0)
     # 0-4 bird
     y, ev = I.bird_phrase(rng, 0.62, 'A')
-    m.add('bird_far', y, 0.3, 1.6, -0.3)
-    m.add('bird', y, 0.3, 0.12, -0.3)
+    m.add('bird_far', y, 0.3, 2.5, -0.3)
+    m.add('bird', y, 0.3, 0.10, -0.3)
     m.ev(0.3, 'bird_phrase', 'far')
     for tr, lab in ev:
         m.ev(0.3 + tr, 'bird_note', lab)
     m.add('pad', I.pad([38, 45, 50, 57, 62], 3.4, attack=1.0, release=1.2, bright=850, seed=1, air=0.05), 0.5, 0.5)
     m.add('ney', I.ney([(0, .45, 69, .7, 's'), (.45, 1.3, 74, .8, 'o'), (2.0, .25, 73, .6), (2.25, .7, 74, .8)], seed=1, breath=1.2), 0.6, 0.7, -0.1)
-    bird(m, 1.0, 0.86, 'B', gain=0.5, p=-0.1)
-    bird(m, 2.0, 0.9, 'C', gain=0.5, p=0.1)
+    bird(m, 1.0, 0.86, 'B', gain=0.32, p=-0.1)
+    bird(m, 2.0, 0.9, 'C', gain=0.32, p=0.1)
     m.duck(['ney', 'pad'], 0.95, 2.95, -4.0, ramp=0.1)
     m.add('fx', I.flutter(rng, 6, 0.45), 3.2, 0.9)
     shimmer(m, 3.2, 3.85, 4.0, gain=0.9)
@@ -549,14 +556,15 @@ def reel_cut():
 
 def story_cut():
     m = Mix(15.0, seed=1515)
+    m.ride = RIDES['story15']
     rng = m.rng
     air = I.night_air(rng, 16.0)
     env = np.interp(np.arange(len(air)) / SR, [0, 0.1, 2.5, 4, 10, 10.5, 15], [0, 1, 0.8, 0, 0, 0.4, 0.3])
     m.add('air', air * env[:, None], 0.0, 1.0)
     m.add('pad', I.pad([38, 45, 50, 57, 62, 65], 2.9, attack=0.8, release=1.0, bright=900, seed=1, air=0.05), 0.0, 0.5)
     m.add('ney', I.ney([(0, 1.0, 69, .6, 's'), (1.0, 1.5, 74, .7)], seed=1, breath=1.2), 0.1, 0.5, -0.1)
-    bird(m, 0.3, 0.88, 'A', gain=0.5, p=-0.1)
-    bird(m, 1.3, 0.95, 'B', gain=0.5, p=0.1)
+    bird(m, 0.3, 0.88, 'A', gain=0.32, p=-0.1)
+    bird(m, 1.3, 0.95, 'B', gain=0.32, p=0.1)
     m.add('fx', I.flutter(rng, 5, 0.35), 2.3, 0.7)
     shimmer(m, 2.45, 2.9, 3.0, gain=0.9)
     logo_hit(m, 3.0, hint_to=4.0)

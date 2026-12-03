@@ -28,7 +28,7 @@ def render(cut):
     if os.environ.get('SCORE_STATS'):
         log.append(m.stats())
     stems = m.mixdown()
-    full, outs = mixer.master(stems, m.T, log=log.append)
+    full, outs = mixer.master(stems, m.T, log=log.append, ride=getattr(m, 'ride', None))
     name = {'main': 'score_main', 'reel30': 'score_reel30', 'story15': 'score_story15'}[cut]
     sf.write(os.path.join(OUT, name + '.wav'), full, SR, subtype='PCM_24')
     if cut == 'main':

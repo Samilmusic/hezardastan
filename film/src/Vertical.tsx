@@ -40,7 +40,7 @@ export const Story: React.FC<{audio?: boolean}> = ({audio = true}) => {
       {t < 4.4 && <Sequence from={0} layout="none"><Scene1Birth tagline={false} T={{reveal: -0.5, revealDur: 0.9, sing0: 0.25, sing1: 2.3, wings: 2.15, fly: 2.35, dissolve: 2.5, lock: 3.0, out: 3.75}}/></Sequence>}
       <Part from={4} to={5.5} t={t}><VSite at={4} dur={1.8} taps={[]} ids={SH.vSite.slice(0, 1)}/></Part>
       <Part from={5.5} to={7} t={t} fadeIn={0.2}><VInstruments at={5.5} dur={1.8} slots={[{slug: 'tar', t: 0}]}/></Part>
-      <Part from={7} to={10.5} t={t}><VChat at={7} dur={3.8} steps={[0, 0.6, 1.8]} ids={SH.vChat.slice(0, 3)} tagline="هزارآوا؛ همراه هوشمند شما" tagAt={0.3}/></Part>
+      <Part from={7} to={10.5} t={t}><VChat at={7} dur={3.8} steps={[0, 0.6, 1.8]} ids={SH.vChatStory} tagline="هزارآوا؛ همراه هوشمند شما" tagAt={0.3}/></Part>
       <Part from={10.5} to={15} t={t} fadeIn={0.25}><Scene6Finale audioAt={10.5} T={{form: -9, bird: -8, bloom: -0.2, logo: 0.0, word: 1.1, tag: 1.7, url: 2.3, end: 4.5}}/></Part>
       <FilmLook/>
     </AbsoluteFill>

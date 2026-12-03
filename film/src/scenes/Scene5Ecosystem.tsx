@@ -18,9 +18,9 @@ import {noise1, seg, tw, vkeys, VKey} from '../lib/math';
  */
 export const ROLES = [
   {key: 'student', name: 'هنرجو', sub: 'کلاس‌ها، شهریه، تمرین و پیشرفت', x: 7.8},
-  {key: 'teacher', name: 'استاد', sub: 'برنامه، حضور و غیاب، سهم جلسات', x: 2.6},
-  {key: 'secretary', name: 'پذیرش', sub: 'هنرجویان، برنامهٔ کلاس‌ها، شهریه', x: -2.6},
-  {key: 'admin', name: 'مدیریت', sub: 'گزارش مالی، تأیید ثبت‌نام، درخواست‌ها', x: -7.8},
+  {key: 'teacher', name: 'استاد', sub: 'تقویم کلاس‌ها، وضعیت جلسات، دستمزد', x: 2.6},
+  {key: 'secretary', name: 'پذیرش', sub: 'هنرجویان، تقویم کلاس‌ها، غیبت و جبرانی', x: -2.6},
+  {key: 'admin', name: 'مدیریت', sub: 'نمای مالی، تأیید ثبت‌نام، اساتید و هزینه‌ها', x: -7.8},
 ];
 const arc = (x: number) => ({z: (x * x) / 55, ry: -x / 22});
 export const Scene5Ecosystem: React.FC = () => {
