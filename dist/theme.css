@@ -127,14 +127,22 @@ html[data-theme=dark] .st-teacher-links a:hover{background:#205952}
 html[data-theme=dark] .st-teacher.is-target{background:#181a19;box-shadow:inset -3px 0 0 #000000b8}
 }
 /* schedule.css */
-html[data-theme=dark] .wk-days button small{color:#c8ab76}
-html[data-theme=dark] .wk-days button[aria-selected="true"]{border-color:#c19b87}
-html[data-theme=dark] .wk-fallback{color:#d8ba8e;background:#1f1b13}
-html[data-theme=dark] .wk-person img{box-shadow:0 0 0 1px #453925}
-html[data-theme=dark] .wk-loading::before{border:2px solid #3d3628;border-top-color:#324d49}
-html[data-theme=dark] .wk-note{background:#1e1b17}
-html[data-theme=dark] .wk-select select{border:1px solid #3d3628;background:#242422 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m7 10 5 5 5-5' fill='none' stroke='%239a7a48' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left 10px center/18px}
-html[data-theme=dark] .wk-select select:focus{box-shadow:0 0 0 3px #56837e1f}
+html[data-theme=dark] .sc-hero-glass{filter:drop-shadow(0 18px 20px #00000075)}
+html[data-theme=dark] .sc-steps li{background:#2424229e;border:1px solid #2a2a2ad9;box-shadow:inset 0 1px 0 #ffffff1c,0 0 0 1px #4b402933,0 12px 22px -18px #000000b8}
+html[data-theme=dark] .sc-steps i{background:radial-gradient(110% 100% at 32% 12%,#10332d,#3a857a 34%,#1d5750 66%,#113632);box-shadow:inset 0 1px 1px #ffffff0f,inset 0 -5px 8px -3px #000000b8,0 6px 10px -6px #000000b8}
+html[data-theme=dark] .wk-days{background:#242422a8;border:1px solid #2a2a2ad9;box-shadow:inset 0 1px 0 #ffffff1c,inset 0 -1px 0 #00000030,0 0 0 1px #4b40293d,0 18px 30px -20px #000000b8}
+html[data-theme=dark] .wk-days button[aria-selected="true"]{background:radial-gradient(120% 90% at 30% 0,#1e413c,#235f57 46%,#163f3b);box-shadow:inset 0 1px 0 #ffffff0b,inset 0 -6px 10px -6px #000000b8,0 10px 16px -10px #000000b8}
+html[data-theme=dark] .wk-days button[aria-selected="true"] small{background:#2525252e}
+html[data-theme=dark] .wk-days button.is-today::after{background:#40331b;box-shadow:0 0 0 2px #2b2a28}
+html[data-theme=dark] .st .wk-select select{border:1px solid #2a2a2ad9;box-shadow:inset 0 1px 2px #0000004b,0 0 0 1px #4b40293d;background:#242422d6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m7 10 5 5 5-5' fill='none' stroke='%239a7a48' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left 12px center/18px}
+html[data-theme=dark] .st .wk-select select:focus{box-shadow:inset 0 1px 2px #0000004b,0 0 0 1px #679c95,0 0 0 4px #679c9526}
+html[data-theme=dark] .wk-art{background:#242019;box-shadow:inset 0 0 0 1px #2a2a2a8c,0 10px 16px -10px #000000b8}
+html[data-theme=dark] .wk-art::after{background:linear-gradient(150deg,#ffffff0c,#ffffff00 42%);box-shadow:inset 0 1px 0 #ffffff15,inset 0 0 0 1px #2a2a2a40}
+html[data-theme=dark] .wk-person img{box-shadow:0 0 0 1.5px #2b2a28,0 0 0 2.5px #483b2299}
+html[data-theme=dark] .wk-week i{color:#a8a192}
+html[data-theme=dark] .wk-week i.on{color:#a5d4ce;background:#1b2320;box-shadow:inset 0 1px 0 #ffffff15}
+html[data-theme=dark] .wk-week i.on.now{background:radial-gradient(110% 100% at 32% 12%,#183b34,#2c6f66 50%,#184640);box-shadow:inset 0 1px 0 #ffffff0c}
+html[data-theme=dark] .wk-card--ghost{background:linear-gradient(100deg,#fffdf809 30%,#fffdf814 50%,#fffdf809 70%) 0 0/300% 100%}
 /* contact.css */
 html[data-theme=dark] .ct-main .st-contacts{background:#242422;box-shadow:0 0 0 1px #383228}
 html[data-theme=dark] .ct-steps li{background:#242422;box-shadow:0 0 0 1px #3631291f}
@@ -453,10 +461,6 @@ html[data-theme=dark] .sx-footer{border-top:1px solid #37332b;background:#1e1c18
 html[data-theme=dark] .sx-intro{background:#1d1b17}
 html[data-theme=dark] .st input[type=search],html[data-theme=dark] .st select{border:1px solid #3b352b;background:#242422}
 html[data-theme=dark] .st-teacher{border:1px solid #36332b}
-html[data-theme=dark] .wk-days button{background:#1f1d17;border:1px solid #393329}
-html[data-theme=dark] .wk-days button[aria-selected=true]{border-color:#5c948c}
-html[data-theme=dark] .wk-row{background:#242422;border:1px solid #36322a}
-html[data-theme=dark] .wk-fallback{background:#1f1d18}
 @media(max-width:767px){
 html[data-theme=dark] .quick-tools{background:#1c1b17}
 html[data-theme=dark] .st-world-teachers a{border:1px solid #36332c;background:#242422}

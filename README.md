@@ -29,3 +29,9 @@ Node JavaScript syntax checked; browser homepage and portal reviewed; Supabase s
 ## Light / dark theme (public pages)
 
 `dist/theme.js` (in `<head>`, before the stylesheets) applies the visitor's choice and adds the toggle to the header; the choice is kept in `localStorage` (`hz:theme`) on the device, and the default is light. `dist/theme.css` is generated: `node scripts/build-theme.mjs` reads the public stylesheets and writes every colour rule again under `html[data-theme=dark]`, moving each colour by its use (surface, text, border, shadow); `scripts/theme-extra.css` holds the toggle, shared polish and the hand-written dark rules. After changing a public stylesheet, run the script again (`tests/theme.test.mjs` fails if `theme.css` is stale). The portal does not load the theme. In the 3D world the dark theme switches the scene to night lighting.
+
+## Liquid glass layer and enrol-first navigation (public pages)
+
+`dist/liquid.css` is loaded after `theme.css` on every public page and carries its own dark rules (it is not part of the theme generator). It restyles the shared shell as glass: header, buttons, search fields, cards, and the phone bottom bar, which is now navigation (خانه، رشته‌ها، ثبت‌نام، برنامه، هزارآوا) with the enrol bubble in the middle; the music tools stay in the menu and on the homepage. The header and menu sheet carry an «ثبت‌نام آنلاین» button.
+
+`schedule.html` shows the week as class cards (subject, teacher, teaching days) from the same public `teachers` endpoint as before, with the published poster as fallback. Each card links to `portal.html?subject=…&teacher=…#register`; the homepage instrument strip links with `subject`, teacher cards with `teacher_name`. `registration-flow.js` preselects from these public names/IDs only. No times, students or bookings are shown outside the registration dialog; stored data, classes and tuition are untouched.

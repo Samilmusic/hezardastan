@@ -19,11 +19,11 @@ registration=async function(){
  next.onclick=()=>{if(!ready()){document.getElementById('error').textContent='برای هر کلاس، استاد، رشته، روز و ساعت آزاد را انتخاب کن.';return}show(2)};
  back.onclick=()=>show(1);
  f.addEventListener('submit',e=>{if(stage!==2||!ready()){e.preventDefault();e.stopImmediatePropagation();show(1);document.getElementById('error').textContent='ابتدا کلاس و ساعت آزاد را انتخاب کن.';}},true);
- // Only public course names/IDs travel in the URL, never identity or passwords.
+ // Only public course and teacher names/IDs travel in the URL, never identity or passwords.
  const params=new URLSearchParams(location.search),normalize=v=>String(v||'').replace(/[\s\u200c]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک');
- const requested=params.get('subject'),teacher=params.get('teacher');
- if(requested||teacher){const box=list.querySelector('fieldset'),t=box?.querySelector('[name=teacher_id]'),s=box?.querySelector('[name=subject]');
- const match=registrationTeachers.find(x=>(!teacher||x.id===teacher)&&(!requested||x.subjects.some(v=>normalize(v)===normalize(requested))));
+ const requested=params.get('subject'),teacher=params.get('teacher'),teacherName=params.get('teacher_name');
+ if(requested||teacher||teacherName){const box=list.querySelector('fieldset'),t=box?.querySelector('[name=teacher_id]'),s=box?.querySelector('[name=subject]');
+ const match=registrationTeachers.find(x=>(!teacher||x.id===teacher)&&(!teacherName||normalize(x.name)===normalize(teacherName))&&(!requested||x.subjects.some(v=>normalize(v)===normalize(requested))));
  if(match&&t&&s){t.value=match.id;t.dispatchEvent(new Event('change',{bubbles:true}));const value=match.subjects.find(v=>normalize(v)===normalize(requested));if(value){s.value=value;s.dispatchEvent(new Event('change',{bubbles:true}));}}
  }
  show(1);

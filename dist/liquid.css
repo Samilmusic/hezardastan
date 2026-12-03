@@ -1,0 +1,120 @@
+/* Liquid glass layer of the public pages: header, bottom bar, buttons, fields and the shared glass surfaces.
+   Loaded after theme.css; carries its own dark rules (it is not part of the theme generator). Presentation only. */
+.st{
+  --lg-fill:#fffdf89e;--lg-fill-strong:#fffdf8d6;--lg-rim:#ffffffd9;--lg-edge:#b39a6b3d;
+  --lg-spec:inset 0 1px 0 #ffffffe6,inset 0 -1px 0 #7a5a2a12;
+  --lg-drop:0 1px 2px #5a3c1e12,0 18px 36px -20px #4a321d5c;
+  --lg-blur:blur(24px) saturate(1.9);
+  --r-xl:30px;--r-lg:24px;--r-md:18px;--r-sm:14px;
+}
+/* a surface that reads as a slab of glass: translucent fill, bright top rim, soft drop */
+.st .lg{position:relative;background:var(--lg-fill);border:1px solid var(--lg-rim);border-radius:var(--r-lg);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),var(--lg-drop);-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur)}
+
+/* ------------------------------------------------------------------ header */
+.st .sx-header{background-color:#faf7efb3;background-image:none;-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);border-bottom:1px solid #ffffffa6;box-shadow:0 1px 0 #b39a6b33}
+.st .sx-header.is-scrolled{box-shadow:0 1px 0 #b39a6b33,0 18px 30px -24px #4a321d80}
+.st .sx-header .st-identity img{border-radius:28%;box-shadow:0 0 0 1px #ffffff99,0 6px 14px -8px #2a1a1099}
+.st .sx-menu,.st .hz-theme,.st .sx-portal{border-radius:999px;background:var(--lg-fill-strong);border:1px solid var(--lg-rim);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),0 8px 16px -12px #4a321d73}
+.st .sx-portal:hover,.st .sx-menu:hover,.st .hz-theme:hover{background:#fff}
+.st .sx-enroll{display:none;min-height:44px;padding:0 20px;font-size:14px}
+@media (min-width:1024px){.st .sx-enroll{display:inline-flex}}
+.st .sx-drop{border-radius:var(--r-lg);background:#fffdf8eb;border:1px solid var(--lg-rim);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),0 30px 50px -26px #4a321d8c;-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur)}
+.st .menu-tools>a,.st .menu-tools>button{border-radius:var(--r-md)}
+
+/* ------------------------------------------------------------------ buttons */
+.st .st-btn{border-radius:999px}
+.st .st-btn--link{border-radius:0}
+.st .st-btn--primary{background:radial-gradient(120% 90% at 30% 0,#4f948a,#235f57 46%,#163f3b);border:1px solid #2f6e66;box-shadow:inset 0 1px 0 #ffffff5c,inset 0 -6px 12px -6px #0b2a2799,0 14px 24px -14px #1d4a46d9}
+.st .st-btn--primary:hover{background:radial-gradient(120% 90% at 30% 0,#5aa399,#28695f 46%,#18443f);box-shadow:inset 0 1px 0 #ffffff70,inset 0 -6px 12px -6px #0b2a2799,0 18px 28px -14px #1d4a46f0}
+.st .st-btn--secondary,.st .st-btn--quiet{background:var(--lg-fill-strong);border:1px solid var(--lg-rim);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),0 10px 18px -14px #4a321d80;color:var(--ink)}
+.st .st-btn--secondary:hover,.st .st-btn--quiet:hover{background:#fff}
+.st .st-search{border-radius:999px;background:var(--lg-fill-strong);border:1px solid var(--lg-rim);box-shadow:inset 0 1px 2px #7a5a2a1f,0 0 0 1px var(--lg-edge)}
+.st .st-search:focus-within{box-shadow:inset 0 1px 2px #7a5a2a1f,0 0 0 1px #2c615b,0 0 0 4px #2c615b26}
+
+/* ------------------------------------------------------------------ bottom bar (phones and tablets)
+   Five places: home, courses, the enrol bubble, the weekly schedule and HezarAva. */
+@media (max-width:1023px){
+  .st{--dock:calc(84px + env(safe-area-inset-bottom))}
+  .st .sx-dock{inset-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));max-width:480px;margin-inline:auto;padding:6px;gap:2px;border-radius:999px;background:#fffdf8a8;border:1px solid var(--lg-rim);border-top:1px solid var(--lg-rim);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),0 22px 40px -18px #2a1a10a6;-webkit-backdrop-filter:blur(26px) saturate(2);backdrop-filter:blur(26px) saturate(2)}
+  .st .sx-dock a,.st .sx-dock button{min-height:54px;gap:1px;border-radius:999px;font-size:11px;font-weight:500;color:#5c594e;transition:color .25s,background-color .25s,transform .25s var(--ease)}
+  .st .sx-dock .sx-li{width:23px;height:23px;stroke-width:1.6}
+  .st .sx-dock a:active,.st .sx-dock button:active{transform:scale(.94)}
+  .st .sx-dock a[aria-current]{color:var(--teal);font-weight:700;background:#ffffffc7;box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 #7a5a2a14,0 0 0 1px #b39a6b33,0 8px 14px -10px #4a321d80}
+  .st .sx-dock a[aria-current]::before{content:none}
+  .st .sx-dock .sx-dock-enroll{color:var(--teal);font-weight:700;background:none;box-shadow:none}
+  .st .sx-dock-drop{position:relative;display:grid;place-items:center;width:50px;height:50px;margin-top:-24px;border-radius:50%;background:radial-gradient(110% 100% at 32% 12%,#8fd0c2,#3a857a 34%,#1d5750 66%,#113632);border:1px solid #ffffff8c;box-shadow:inset 0 2px 1px #ffffff80,inset 0 -8px 12px -4px #071f1dd9,0 0 0 4px #fffdf8c7,0 14px 22px -8px #1d4a46cc}
+  .st .sx-dock-drop::before{content:'';position:absolute;top:5px;inset-inline:11px;height:14px;border-radius:50%;background:linear-gradient(#ffffffb8,#ffffff00);filter:blur(.4px)}
+  .st .sx-dock-drop .sx-li{position:relative;width:24px;height:24px;stroke:#fff8e6;stroke-width:2}
+}
+@media (max-width:359px){.st .sx-dock a,.st .sx-dock button{font-size:10px}}
+@media (orientation:landscape) and (max-height:520px) and (max-width:1023px){.st{--dock:0px}}
+
+/* ------------------------------------------------------------------ page intro */
+.st .sx-intro{background:none}
+
+/* ------------------------------------------------------------------ dark */
+html[data-theme=dark] .st{--lg-fill:#2a2925a6;--lg-fill-strong:#2c2b27e0;--lg-rim:#ffffff24;--lg-edge:#00000066;--lg-spec:inset 0 1px 0 #ffffff29,inset 0 -1px 0 #00000052;--lg-drop:0 1px 2px #00000040,0 20px 38px -20px #000000cc}
+html[data-theme=dark] .st .sx-header{background-color:#1a1916b8;background-image:none;border-bottom-color:#ffffff14;box-shadow:0 1px 0 #00000080}
+html[data-theme=dark] .st .sx-header.is-scrolled{box-shadow:0 1px 0 #00000080,0 18px 30px -22px #000}
+html[data-theme=dark] .st .sx-menu,html[data-theme=dark] .st .hz-theme,html[data-theme=dark] .st .sx-portal{background:var(--lg-fill-strong);border-color:var(--lg-rim)}
+html[data-theme=dark] .st .sx-portal:hover,html[data-theme=dark] .st .sx-menu:hover,html[data-theme=dark] .st .hz-theme:hover,html[data-theme=dark] .st .st-btn--secondary:hover,html[data-theme=dark] .st .st-btn--quiet:hover{background:#383631}
+html[data-theme=dark] .st .sx-drop{background:#242320f0}
+html[data-theme=dark] .st .st-btn--secondary,html[data-theme=dark] .st .st-btn--quiet{color:#f0e9dc}
+html[data-theme=dark] .st .st-search{box-shadow:inset 0 1px 2px #00000066,0 0 0 1px var(--lg-edge)}
+html[data-theme=dark] .st .st-search:focus-within{box-shadow:inset 0 1px 2px #00000066,0 0 0 1px #6fb5a7,0 0 0 4px #6fb5a733}
+@media (max-width:1023px){
+  html[data-theme=dark] .st .sx-dock{background:#24231fb8;border-color:#ffffff24;box-shadow:var(--lg-spec),0 0 0 1px #00000080,0 22px 40px -18px #000}
+  html[data-theme=dark] .st .sx-dock a,html[data-theme=dark] .st .sx-dock button{color:#b9b3a4}
+  html[data-theme=dark] .st .sx-dock a[aria-current]{color:#a9dccf;background:#ffffff1a;box-shadow:inset 0 1px 0 #ffffff2e,0 0 0 1px #00000059}
+  html[data-theme=dark] .st .sx-dock .sx-dock-enroll{color:#a9dccf;background:none;box-shadow:none}
+  html[data-theme=dark] .st .sx-dock-drop{box-shadow:inset 0 2px 1px #ffffff66,inset 0 -8px 12px -4px #071f1dd9,0 0 0 4px #24231f,0 14px 22px -8px #000}
+}
+@media (prefers-reduced-transparency:reduce){.st .lg,.st .sx-header,.st .sx-dock,.st .sx-drop{-webkit-backdrop-filter:none;backdrop-filter:none}.st{--lg-fill:#fffdf8;--lg-fill-strong:#fffdf8}.st .sx-header{background-color:#faf7ef}.st .sx-dock{background:#fffdf8}html[data-theme=dark] .st{--lg-fill:#2a2925;--lg-fill-strong:#2c2b27}html[data-theme=dark] .st .sx-header{background-color:#1a1916}html[data-theme=dark] .st .sx-dock{background:#24231f}}
+@media (prefers-reduced-motion:reduce){.st .sx-dock a,.st .sx-dock button{transition:none}}
+/* menu sheet: enrol first, sign-in second */
+.st .menu-cta{display:grid;gap:10px;margin-top:24px}.st .menu-cta .menu-portal{margin-top:0}
+
+/* ------------------------------------------------------------------ homepage: pick an instrument, land in the registration */
+.st .qe{max-width:1440px;margin:0 auto;padding:6px 0 30px}
+.st .qe-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-inline:var(--gut);margin-bottom:14px}
+.st .qe-head h2{font-size:clamp(21px,2.4vw,30px);line-height:1.7}
+.st .qe-head p{font-size:14px;color:var(--body);max-width:560px}
+.st .qe-head .st-btn--link{font-size:13px;white-space:nowrap;flex:none}
+.st .qe-row{display:flex;gap:12px;overflow-x:auto;padding:8px var(--gut) 22px;scroll-padding-inline:var(--gut);scroll-snap-type:x proximity;scrollbar-width:none}
+.st .qe-row::-webkit-scrollbar{display:none}
+.st .qe-row li{flex:none;scroll-snap-align:start}
+.st .qe-row a,.st .qe-ask{display:flex;flex-direction:column;align-items:center;gap:8px;width:104px;padding:12px 8px 10px;border-radius:26px;background:var(--lg-fill);border:1px solid var(--lg-rim);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),0 14px 22px -18px #4a321d99;font:inherit;color:var(--ink);cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s}
+.st .qe-row b{font-size:13.5px;line-height:1.5;text-align:center;white-space:nowrap}
+.st .qe-ask{width:132px}
+.st .qe-art{position:relative;display:block;width:76px;height:76px;border-radius:24px;overflow:hidden;background:#eadfca;box-shadow:0 10px 16px -10px #4a321d99}
+.st .qe-art img{width:100%;height:100%;object-fit:cover}
+.st a .qe-art::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(150deg,#ffffff80,#ffffff00 42%);box-shadow:inset 0 1px 0 #ffffffb3,inset 0 0 0 1px #ffffff4d;pointer-events:none}
+.st .qe-art.rg-icon{display:grid;overflow:visible}
+.st .qe-art.rg-icon svg{width:36px;height:36px}
+@media (hover:hover){.st .qe-row a:hover,.st .qe-ask:hover{transform:translateY(-4px);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),0 22px 28px -18px #4a321dbf}}
+.st .qe-row a:active,.st .qe-ask:active{transform:scale(.96)}
+@media (max-width:767px){.st .qe-head{flex-direction:column;align-items:flex-start;gap:4px}.st .qe-head p{font-size:13px}.st .qe-row a{width:96px}.st .qe-art{width:68px;height:68px;border-radius:22px}}
+html[data-theme=dark] .st .qe-art{background:#34322c}
+html[data-theme=dark] .st a .qe-art::after{background:linear-gradient(150deg,#ffffff38,#ffffff00 42%);box-shadow:inset 0 1px 0 #ffffff59,inset 0 0 0 1px #ffffff24}
+@media (prefers-reduced-motion:reduce){.st .qe-row a,.st .qe-ask{transition:none}}
+
+/* ------------------------------------------------------------------ shared cards become glass slabs */
+.st .hm-card,.st .hm-feature,.st .hm-mini,.st .hm-contact,.st .st-teacher,.st .st-world-links a,.st .st-world-teachers a,.st .ny-form,.st .academy-location{background-color:var(--lg-fill);border:1px solid var(--lg-rim);border-radius:var(--r-lg);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),var(--lg-drop)}
+.st .st-hava{border-radius:var(--r-xl);border:1px solid var(--lg-rim);box-shadow:var(--lg-spec),0 0 0 1px #9dbfae66,var(--lg-drop)}
+.st .hm-card{overflow:hidden}
+@media (hover:hover){.st .hm-card,.st .hm-feature,.st .hm-mini,.st .st-teacher{transition:transform .35s var(--ease),box-shadow .35s}.st .hm-card:hover,.st .hm-feature:hover,.st .hm-mini:hover,.st .st-teacher:hover{transform:translateY(-4px)}}
+html[data-theme=dark] .st .st-hava{box-shadow:var(--lg-spec),0 0 0 1px #00000066,var(--lg-drop)}
+
+/* ------------------------------------------------------------------ teachers: enrol straight from a card; closing call to action */
+.st .st-teacher-enroll{min-height:42px;padding:0 16px;font-size:13.5px;gap:4px;margin-top:12px}
+.st .st-teacher-enroll .sx-li{width:15px;height:15px;stroke-width:2.2}
+.st .st-teacher-links a{border-radius:999px}
+.st .sx-next{border-radius:var(--r-xl);background:var(--lg-fill);border:1px solid var(--lg-rim);box-shadow:var(--lg-spec),0 0 0 1px var(--lg-edge),var(--lg-drop)}
+
+/* ------------------------------------------------------------------ schedule in the dark theme */
+html[data-theme=dark] .st .wk-week i{color:#8c8676;background:#ffffff0f}
+html[data-theme=dark] .st .wk-week i.on{color:#bfe8dc;background:#2c615b8c;box-shadow:inset 0 1px 0 #ffffff24}
+html[data-theme=dark] .st .wk-week i.on.now{color:#fff8e6;background:radial-gradient(110% 100% at 32% 12%,#6fb5a7,#2c6f66 50%,#184640)}
+html[data-theme=dark] .st .wk-days button.is-today::after{box-shadow:0 0 0 2px #24231f}
+html[data-theme=dark] .st .wk-days,html[data-theme=dark] .st .sc-steps li{background:#2a2925a6;border-color:#ffffff24;box-shadow:inset 0 1px 0 #ffffff29,0 0 0 1px #00000066,0 18px 30px -20px #000}
+html[data-theme=dark] .st .wk-art{background:#34322c}
