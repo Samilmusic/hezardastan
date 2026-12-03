@@ -2,7 +2,7 @@ import React from 'react';
 import {AbsoluteFill, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 
 /** Final grade applied over every shot: drifting haze, vignette and a fine film grain. */
-export const FilmLook: React.FC<{haze?: number; vignette?: number; grain?: number}> = ({haze = 0.1, vignette = 0.75, grain = 0.085}) => {
+export const FilmLook: React.FC<{haze?: number; vignette?: number; grain?: number}> = ({haze = 0.055, vignette = 0.75, grain = 0.085}) => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig(); const t = f / 60, s = height / 2160;
   const g = Math.floor(f / 2) % 6; // grain refreshes at 30 Hz like film scanned on twos
   const ox = ((f * 7919) % 512) * s, oy = ((f * 6131) % 512) * s;
