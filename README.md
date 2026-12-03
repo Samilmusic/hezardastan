@@ -25,3 +25,7 @@ Dedicated Sites source remote powers hosted deployments. Source mirror: Samilmus
 
 ## Validation
 Node JavaScript syntax checked; browser homepage and portal reviewed; Supabase security advisors reported no issues. Transaction tests verified unpaid attendance block, paid attendance, 300,000 wage, verified staff assignment and secretary expense denial. Test accounts and transactions were rolled back. Email end-to-end and real student login have not been tested.
+
+## Light / dark theme (public pages)
+
+`dist/theme.js` (in `<head>`, before the stylesheets) applies the visitor's choice and adds the toggle to the header; the choice is kept in `localStorage` (`hz:theme`) on the device, and the default is light. `dist/theme.css` is generated: `node scripts/build-theme.mjs` reads the public stylesheets and writes every colour rule again under `html[data-theme=dark]`, moving each colour by its use (surface, text, border, shadow); `scripts/theme-extra.css` holds the toggle, shared polish and the hand-written dark rules. After changing a public stylesheet, run the script again (`tests/theme.test.mjs` fails if `theme.css` is stale). The portal does not load the theme. In the 3D world the dark theme switches the scene to night lighting.

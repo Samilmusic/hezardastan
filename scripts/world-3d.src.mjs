@@ -118,7 +118,7 @@ export function create({ canvas, S, phone = false }) {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(BG, 100, 300);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5; pm.dispose();
   const camera = new THREE.PerspectiveCamera(24, 1, 1, 400);
-  scene.add(new THREE.HemisphereLight('#eef3fb', '#a08a6c', 1.0));
+  const hemi = new THREE.HemisphereLight('#eef3fb', '#a08a6c', 1.0); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff3e0', 3.0); sun.castShadow = true; sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   scene.add(sun, sun.target);
 
@@ -184,6 +184,14 @@ export function create({ canvas, S, phone = false }) {
   for (const k in B) if (!B[k].empty) { const m = B[k].mesh(mats[k]); m.castShadow = k !== 'glow' && k !== 'water'; m.receiveShadow = k !== 'glow'; m.matrixAutoUpdate = false; scene.add(m); }
   // two small warm lights: the lamp at home and the lamp on the secretary's desk
   const lampA = new THREE.PointLight('#ffd9a0', 0, 7, 1.6); lampA.position.set(37.5, 1.5, 9.3); const lampB = new THREE.PointLight('#ffd9a0', 1.6, 3.5, 1.8); lampB.position.set(16.83, 1.25, 6.16); scene.add(lampA, lampB);
+  // night (the site's dark theme): moonlight, and warm lamps in the café, the hall and the classes
+  const nightLamps = [[7.8, 2.3, 2.6, 16, 10], [19, 2.2, 7.6, 13, 9], [18.6, 2.2, 2.6, 12, 8.5], [26.4, 2.2, 5.4, 13, 9.5], [23.5, 2.3, 13.2, 14, 10]].map(([x, h, y, power, reach]) => { const l = new THREE.PointLight('#ffcf8f', 0, reach, 1.5); l.position.set(x, h, y); l.userData.power = power; scene.add(l); return l; });
+  let night = false;
+  function setTheme(dark) { night = !!dark; const bg = night ? '#12151b' : BG;
+    renderer.setClearColor(bg, 1); scene.fog.color.set(bg); renderer.toneMappingExposure = night ? 1.12 : 0.92;
+    hemi.color.set(night ? '#5d74a6' : '#eef3fb'); hemi.groundColor.set(night ? '#1d1a22' : '#a08a6c'); hemi.intensity = night ? 0.42 : 1.0;
+    sun.color.set(night ? '#a9c0ff' : '#fff3e0'); sun.intensity = night ? 0.62 : 3.0; scene.environmentIntensity = night ? 0.1 : (quality >= 1 ? 0.5 : 0.2);
+    lampB.intensity = night ? 5 : 1.6; for (const l of nightLamps) l.intensity = night ? l.userData.power : 0; }
 
   // ---- people who move: the learner (walking with the guitar on the back, or seated and playing) and the strollers
   const mover = (o, mode) => { const parts = {}, grp = new THREE.Group(), sc = figScale(o);
@@ -214,7 +222,7 @@ export function create({ canvas, S, phone = false }) {
     const R = Math.max(9, Math.max(cam.w, cam.h * 1.25) * 0.7);
     sun.target.position.set(cam.tx, 0, cam.ty); sun.position.set(cam.tx - 0.42 * 70, 70, cam.ty + 0.36 * 70);
     if (Math.abs(R - shadowR) > 0.5) { shadowR = R; const sc = sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 10; sc.far = 190; sc.updateProjectionMatrix(); }
-    lampA.intensity = 9 * Math.max(st.home, 0.3);
+    lampA.intensity = (night ? 16 : 9) * Math.max(st.home, night ? 0.75 : 0.3);
     // the learner
     const sp = st.student, seated = !!st.seated; stuWalk.grp.visible = !seated; stuSit.grp.visible = seated;
     if (seated) { const to = sp[0] > 30 ? [S.homeSeat[0] + 1.4, S.homeSeat[1] + 0.6] : S.teacher; stuYaw = yawOf(Math.atan2(to[1] - sp[1], to[0] - sp[0])); stuSit.grp.position.set(sp[0], 0, sp[1]); stuSit.grp.rotation.y = stuYaw; }
@@ -227,8 +235,8 @@ export function create({ canvas, S, phone = false }) {
     return { P, s, smoke };
   }
   /** 2: everything · 1: no cast shadows · 0: also no environment reflections */
-  function setQuality(q) { quality = q; renderer.shadowMap.enabled = q >= 2; sun.castShadow = q >= 2; scene.environmentIntensity = q >= 1 ? 0.42 : 0.2; for (const k in mats) mats[k].needsUpdate = true; ground.material.needsUpdate = true; }
+  function setQuality(q) { quality = q; renderer.shadowMap.enabled = q >= 2; sun.castShadow = q >= 2; scene.environmentIntensity = night ? 0.1 : q >= 1 ? 0.5 : 0.2; for (const k in mats) mats[k].needsUpdate = true; ground.material.needsUpdate = true; }
   function dispose() { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); gtex.dispose(); scene.environment?.dispose(); renderer.dispose(); }
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
-  return { render, setQuality, dispose, get quality() { return quality; }, get lost() { return lost; }, info: () => renderer.info.render };
+  return { render, setQuality, setTheme, dispose, get quality() { return quality; }, get lost() { return lost; }, info: () => renderer.info.render };
 }

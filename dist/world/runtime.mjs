@@ -41,13 +41,17 @@ export function start(opts) {
   // ---- 3D view (optional): a WebGL canvas for the world, a transparent canvas above it for the story's light and life
   let v3 = null, v3dpr = 1, v3frames = 0, v3dt = 16, v3off = false; const glMode = /[?&]gl=(off|keep)/.exec(location.search)?.[1];
   function stop3d(note) { if (!v3) return; const o = v3; v3 = null; v3off = true; try { o.view.dispose(); } catch {} o.gl.remove(); o.fx.remove(); canvas.style.visibility = ''; stage.classList.remove('is-3d'); if (note) opts.on3d?.(false); schedule(); }
+  // the site's dark theme: night in the 3D world
+  const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+  const onTheme = () => { v3?.view.setTheme(isDark()); schedule(); };
+  document.addEventListener('hz:theme', onTheme);
   async function start3d() {
     if (reduced || glMode === 'off' || v3off || destroyed || navigator.connection?.saveData) return;
     try {
       const mod = await import('./view3d.mjs'); if (destroyed || !mod.supported()) return;
       await new Promise(r => ('requestIdleCallback' in window ? requestIdleCallback(r, { timeout: 1200 }) : setTimeout(r, 60)));
       const gl = document.createElement('canvas'), fx = document.createElement('canvas'); gl.className = 'wd-gl'; fx.className = 'wd-fx';
-      const view = mod.create({ canvas: gl, S, phone: !opts.wide.matches });
+      const view = mod.create({ canvas: gl, S, phone: !opts.wide.matches }); view.setTheme(isDark());
       canvas.after(gl, fx); v3dpr = Math.min(dpr, opts.wide.matches ? 2 : 1.6);
       v3 = { view, gl, fx, ctx: fx.getContext('2d'), g: null }; v3.g = new CanvasG(v3.ctx); v3frames = 0; v3dt = 16;
       canvas.style.visibility = 'hidden'; stage.classList.add('is-3d'); measure(); opts.on3d?.(true); schedule();
@@ -175,7 +179,7 @@ export function start(opts) {
   return {
     chapterIndex: () => Math.round(p), goTo, remeasure: () => { measure(); schedule(); },
     stats: () => ({ three: v3 ? { dpr: v3dpr, dt: v3dt, quality: v3.view.quality, info: v3.view.info() } : null, drawMs, dpr, frames, p, ps, running: !!raf, bird: birdAt(ps).pos, phone: !!phone, view: vw, anchors: anchors.slice() }),
-    destroy() { stop3d(); destroyed = true; running = false; if (raf) cancelAnimationFrame(raf); raf = 0; ro?.disconnect(); io?.disconnect();
+    destroy() { stop3d(); document.removeEventListener('hz:theme', onTheme); destroyed = true; running = false; if (raf) cancelAnimationFrame(raf); raf = 0; ro?.disconnect(); io?.disconnect();
       removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); removeEventListener('orientationchange', onResize);
       document.removeEventListener('visibilitychange', onVis); opts.wide.removeEventListener?.('change', onResize); canvas.width = canvas.height = 1; probe.remove();
       for (const c of cards) { c.style.opacity = ''; c.style.pointerEvents = ''; } },

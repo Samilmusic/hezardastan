@@ -1,0 +1,44 @@
+/* ---- theme toggle (both themes) ---- */
+.hz-theme{position:relative;flex:none;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #d9cfba;border-radius:12px;background:#fffdf8;color:#205952;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .25s,border-color .25s,color .25s,transform .25s}
+.hz-theme:hover{border-color:#b9a57e;background:#fff}.hz-theme:active{transform:scale(.94)}
+.hz-theme:focus-visible{outline:2px solid #205952;outline-offset:3px}
+.hz-theme svg{grid-area:1/1;width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s cubic-bezier(.22,.7,.12,1),opacity .3s}
+.hz-theme .hz-sun{opacity:0;transform:rotate(-70deg) scale(.5)}
+html[data-theme=dark] .hz-theme .hz-sun{opacity:1;transform:none}
+html[data-theme=dark] .hz-theme .hz-moon{opacity:0;transform:rotate(70deg) scale(.5)}
+.air .hz-theme{width:40px;height:40px;border-radius:11px}
+@media (max-width:420px){.sx-actions .hz-theme{width:40px;height:40px;border-radius:11px}}
+html.hz-theme-anim,html.hz-theme-anim *,html.hz-theme-anim *:before,html.hz-theme-anim *:after{transition:background-color .4s ease,border-color .4s ease,color .4s ease,fill .4s ease,stroke .4s ease,box-shadow .4s ease!important}
+/* ---- shared polish (both themes) ---- */
+html{scrollbar-color:#c9bda6 transparent}
+.st ::selection{background:#205952;color:#fff}
+/* a soft, warm light at the top of every page instead of a flat sheet of colour */
+body.st{background-image:radial-gradient(1100px 520px at 88% -140px,#2059521a,#20595200 70%),radial-gradient(900px 460px at 6% -80px,#c8ab7633,#c8ab7600 70%);background-repeat:no-repeat}
+/* primary buttons: a little depth */
+.st .st-btn--primary{box-shadow:inset 0 1px 0 #ffffff2e,0 12px 22px -14px #205952cc}
+.st .st-btn--primary:hover{box-shadow:inset 0 1px 0 #ffffff3d,0 16px 26px -14px #205952e6}
+/* pictures in cards come a touch closer on hover */
+.st .hm-card-art img{transition:transform .9s cubic-bezier(.22,.7,.12,1)}
+@media (hover:hover){.st .hm-card:hover .hm-card-art img{transform:scale(1.045)}}
+/* the header gets a fine brass-to-teal line */
+.st .sx-header{border-bottom-color:transparent;background-image:linear-gradient(90deg,#c8ab7600,#c8ab76aa 22%,#2c615b88 78%,#2c615b00);background-size:100% 1px;background-position:0 100%;background-repeat:no-repeat}
+@media (prefers-reduced-motion:reduce){html.hz-theme-anim,html.hz-theme-anim *,html.hz-theme-anim *:before,html.hz-theme-anim *:after{transition:none!important}.hz-theme svg,.st .hm-card-art img{transition:none}.st .hm-card:hover .hm-card-art img{transform:none}}
+/* ==== DARK ==== */
+html[data-theme=dark]{color-scheme:dark;background:#1a1916;scrollbar-color:#4d483e #1a1916}
+html[data-theme=dark] .hz-theme{background:#242422;border-color:#45413a;color:#e8cf9a}
+html[data-theme=dark] .hz-theme:hover{background:#2c2b28;border-color:#6a6252}
+html[data-theme=dark] .hz-theme:focus-visible{outline-color:#97d0c7}
+html[data-theme=dark] .st ::selection{background:#97d0c7;color:#10201e}
+html[data-theme=dark] body.st{background-image:radial-gradient(1100px 560px at 88% -160px,#2f7a7033,#2f7a7000 70%),radial-gradient(900px 480px at 6% -100px,#c8ab7624,#c8ab7600 70%);background-repeat:no-repeat}
+html[data-theme=dark] .st .st-btn--primary{box-shadow:inset 0 1px 0 #ffffff24,0 14px 26px -14px #000000cc}
+html[data-theme=dark] .st .sx-header{background-image:linear-gradient(90deg,#c8ab7600,#c8ab7677 22%,#5c948c77 78%,#5c948c00);background-size:100% 1px;background-position:0 100%;background-repeat:no-repeat}
+/* photographs are toned down a little so they do not glare on a dark page */
+html[data-theme=dark] .st .hm-card-art img,html[data-theme=dark] .st .st-portrait img{filter:brightness(.93)}
+/* instrument plates: a dark stand with a faint light from above, instead of the pale per-instrument wash */
+html[data-theme=dark] .st .st-inst-art{background:radial-gradient(70% 60% at 65% 22%,#ffffff14,#ffffff00 70%),linear-gradient(180deg,#2c2a26,#201e1a)}
+/* thin marks that were drawn in ink or deep teal need to be light on a dark page */
+html[data-theme=dark] .sx-menu span{background:#d7d3cb}
+html[data-theme=dark] .sx-dock a[aria-current]::before,html[data-theme=dark] .wd-dots a[aria-current] span,html[data-theme=dark] .wd-steps .is-now::before,html[data-theme=dark] .wd-flow li::before,html[data-theme=dark] .st-path-node.is-in .st-path-dot,html[data-theme=dark] .pr-beats i.hit,html[data-theme=dark] .pr-loop i{background:#5fb3a8}
+/* the story's world: the flat drawing is dimmed a little at night (the 3D view has its own night lighting) */
+html[data-theme=dark] .wd-stage>canvas:first-of-type,html[data-theme=dark] .wd-fig img,html[data-theme=dark] .st img[src*="world/teaser"]{filter:brightness(.84) saturate(.94)}
+html[data-theme=dark] .wd-stage.is-3d{background:#12151b}
