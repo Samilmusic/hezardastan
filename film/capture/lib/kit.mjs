@@ -37,7 +37,10 @@ export async function newContext({device = 'desktop', theme = 'dark', supabase =
     if (url.host === SUPABASE_HOST && supabase) {
       try { return await supabase(route, req, url); } catch (e) { console.error('mock error', url.pathname, e); return route.fulfill({status: 500, contentType: 'application/json', body: JSON.stringify({message: 'mock error'})}); }
     }
-    blocked.add(url.host); return route.abort();
+    blocked.add(url.host);
+    // Map tiles are external and stay blocked; a transparent pixel avoids broken-image glyphs in the (now empty) map panel.
+    if (req.resourceType() === 'image' && /openstreetmap/.test(url.host)) return route.fulfill({status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')});
+    return route.abort();
   });
   const ls = {...(theme ? {'hz:theme': theme} : {}), ...storage};
   await ctx.addInitScript(([ls]) => { try { for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } catch {} }, [ls]);

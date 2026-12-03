@@ -34,7 +34,7 @@ TRACKS = {
 }
 FX = {
     'tar': I.tar_body,
-    'bird_far': lambda x: lp(x, 4200, 2) * 0.07,
+    'bird_far': lambda x: lp(x, 4200, 2) * 0.11,
     'bird': lambda x: hp(x, 1200, 2),
     'ney': lambda x: hp(x, 220, 2),
     'ney_far': lambda x: lp(hp(x, 300, 2), 5000, 1),

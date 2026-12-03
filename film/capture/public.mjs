@@ -13,7 +13,7 @@ export const PAGES = [
   {key: 'tuner', path: '/tuner.html', fa: 'کوک‌یار (تیونر)', en: 'Public tuner tool page', stills: 4},
   {key: 'metronome', path: '/metronome.html', fa: 'مترونوم', en: 'Public metronome tool page', stills: 4},
   {key: 'contact', path: '/contact.html', fa: 'تماس و نشانی', en: 'Contact page', stills: 4},
-  ...[['piano', 'پیانو', true], ['violin', 'ویولن'], ['tar', 'تار'], ['ney', 'نی'], ['santoor', 'سنتور'], ['setar', 'سه‌تار'], ['oud', 'عود'], ['daf', 'دف']].map(([k, fa, light]) => ({key: 'inst_' + k, path: `/instruments/${k}.html`, fa: 'صفحهٔ ساز ' + fa, en: `Instrument page: ${k}`, stills: 5, light})),
+  ...[['piano', 'پیانو', true], ['violin', 'ویولن'], ['tar', 'تار'], ['ney', 'نی'], ['santoor', 'سنتور'], ['setar', 'سه‌تار'], ['oud', 'عود'], ['daf', 'دف']].map(([k, fa, light]) => ({key: 'inst_' + k, path: `/instruments/${k}.html`, fa: 'صفحهٔ ساز ' + fa, en: `Instrument page: ${k} (instrument pages have no dark theme in the site)`, stills: 5, lightOnly: true})),
 ];
 export async function capturePage(spec, device, theme) {
   const ctx = await newContext({device, theme, supabase: supabaseMock('visitor')});
@@ -35,11 +35,12 @@ export async function capturePage(spec, device, theme) {
 export async function runPublic(filter = () => true) {
   const tasks = [];
   for (const spec of PAGES.filter(filter)) {
+    if (spec.lightOnly) { tasks.push(() => capturePage(spec, 'desktop', 'light')); tasks.push(() => capturePage(spec, 'mobile', 'light')); continue; }
     tasks.push(() => capturePage(spec, 'desktop', 'dark'));
     tasks.push(() => capturePage(spec, 'mobile', 'dark'));
     if (spec.light) tasks.push(() => capturePage(spec, 'desktop', 'light'));
   }
-  await pool(tasks, 2);
+  await pool(tasks, Number(process.env.POOL || 2));
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const only = process.argv.slice(2);

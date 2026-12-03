@@ -106,7 +106,7 @@ export async function chatFlow(role, device) {
         const more = await page.evaluate(() => { const f = document.querySelector('.ha-feed'); return f.scrollHeight - f.scrollTop - f.clientHeight; });
         if (more > 120) { await page.evaluate(() => { const f = document.querySelector('.ha-feed'); f.scrollTop += f.clientHeight * .8; }); await chatShot(page, `${base}_${pad(step++)}`, {...meta, step, title_fa: `${meta.title_fa} · «${item[1]}» · ادامهٔ پاسخ`, description_en: 'Same answer, feed scrolled down'}); }
       } else if (kind === 'search') {
-        await page.evaluate(() => [...document.querySelectorAll('.ha-tools .ha-prompt')].find(b => b.textContent.includes('جست‌وجوی هنرجو') && true).click());
+        await page.evaluate(() => [...document.querySelectorAll('.ha-tools .ha-prompt')].filter(b => b.textContent.includes('جست‌وجوی هنرجو')).pop().click());
         await page.waitForSelector('.ha-feed .ha-draft input[name=query]'); await page.fill('.ha-feed .ha-draft input[name=query]', item[1]); await frame(page, false);
         await chatShot(page, `${base}_${pad(step++)}`, {...meta, step, title_fa: `${meta.title_fa} · فرم جست‌وجوی هنرجو`, description_en: 'Quick learner search form filled'});
         const n = await count(page); await page.evaluate(() => document.querySelector('.ha-feed .ha-draft').requestSubmit());
@@ -175,7 +175,7 @@ export async function registrationFlow(device) {
     await page.evaluate(() => { location.hash = '#register'; });
     await page.waitForSelector('#modal[open] .enroll-flow', {timeout: 15000}); await settle(page, 500);
     let step = 1;
-    await shot(page, `${base}_${pad(step++)}`, {...meta, step: 1, title_fa: 'ثبت‌نام · گام ۱: انتخاب کلاس (خالی)', description_en: 'Registration step 1: choose teacher, subject, day and free time (empty)'}, {rects: R});
+    await shot(page, `${base}_${pad(step++)}`, {...meta, step: 1, title_fa: 'ثبت‌نام · گام ۱: انتخاب کلاس (حالت اولیه)', description_en: 'Registration step 1 as it opens: teacher, subject, day and free-time picker with the form defaults'}, {rects: R});
     // choose teacher → subject → weekday → time through the real selects
     const names = await page.evaluate(() => [...document.querySelectorAll('#registration-course-list fieldset:first-of-type select')].map(s => s.name));
     console.log('registration selects:', names.join(','), '| inputs:', (await page.evaluate(() => [...document.querySelectorAll('.enroll-personal-step input, .enroll-personal-step select, .enroll-personal-step textarea')].map(i => i.name + ':' + i.type))).join(','));
@@ -186,10 +186,13 @@ export async function registrationFlow(device) {
       await page.waitForTimeout(500);
     }
     await shot(page, `${base}_${pad(step++)}`, {...meta, step: 2, title_fa: 'ثبت‌نام · گام ۱: کلاس، استاد، روز و ساعت انتخاب شد', description_en: 'Registration step 1 filled: teacher, subject, weekday and a free time slot (busy slots come from the mocked public endpoint)'}, {rects: R});
+    const scrolled = await page.evaluate(() => { const els = [document.querySelector('#modal'), ...document.querySelectorAll('#modal *')]; const el = els.find(e => e.scrollHeight > e.clientHeight + 60 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (!el) return false; el.scrollTop = el.scrollHeight; return true; });
+    if (scrolled) await shot(page, `${base}_02b`, {...meta, step: 2.5, title_fa: 'ثبت‌نام · گام ۱: جدول ساعت‌های آزاد و خلاصهٔ کلاس', description_en: 'Registration step 1 scrolled down: free/busy time-slot grid, class summary and continue button'}, {rects: [...R, ['slot', 'all:#modal .slot, #modal [data-time], #modal .time-slot']]});
     await page.click('.enroll-next'); await settle(page, 400);
     await shot(page, `${base}_${pad(step++)}`, {...meta, step: 3, title_fa: 'ثبت‌نام · گام ۲: مشخصات هنرجو (خالی)', description_en: 'Registration step 2: learner details form (empty)'}, {rects: R});
     const demo = {first_name: 'دریا', last_name: 'محمدی', father_name: 'سعید', national_id: '0000000119', mobile: '09120000101', email: 'darya@example.com', birth_date: '۱۳۸۴/۰۳/۱۱', home_phone: '03100000000', address: 'نشانی نمونه، خیابان موسیقی، کوچه ۱', password: 'demo-pass-1405', password2: 'demo-pass-1405', password_confirm: 'demo-pass-1405'};
     await page.evaluate(demo => { for (const el of document.querySelectorAll('.enroll-personal-step input, .enroll-personal-step textarea')) { if (el.type === 'hidden' || el.type === 'file') continue; if (el.type === 'checkbox') { el.checked = true; el.dispatchEvent(new Event('change', {bubbles: true})); continue; } const v = demo[el.name] ?? (el.type === 'password' ? demo.password : el.type === 'email' ? demo.email : el.type === 'tel' ? demo.mobile : ''); if (v) { el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); } } }, demo);
+    await page.evaluate(() => { const sel = [...document.querySelectorAll('.enroll-personal-step select')].filter(x => !x.name); for (const x of sel) { const o = [...x.options].filter(o => o.value !== ''); const pick = o.find(o => o.value === '1384') || o[Math.min(10, o.length - 1)]; if (pick) { x.value = pick.value; x.dispatchEvent(new Event('change', {bubbles: true})); } } });
     await shot(page, `${base}_${pad(step++)}`, {...meta, step: 4, title_fa: 'ثبت‌نام · گام ۲: مشخصات نمونه واردشده', description_en: 'Registration step 2 filled with fictional data (not submitted)'}, {rects: R});
     const sc = await page.evaluate(() => { const els = [document.querySelector('#modal'), ...document.querySelectorAll('#modal *')]; const el = els.find(e => e.scrollHeight > e.clientHeight + 60 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (!el) return 0; el.scrollTop = el.scrollHeight; return 1; });
     if (sc) await shot(page, `${base}_${pad(step++)}`, {...meta, step: 5, title_fa: 'ثبت‌نام · گام ۲: پایین فرم و دکمهٔ ارسال', description_en: 'Registration step 2, scrolled to the bottom with the submit button (not submitted)'}, {rects: R});

@@ -381,7 +381,7 @@ def main_cut():
     env = np.interp(np.arange(len(air)) / SR, [0, 0.6, 3, 9, 12, 14, 75, 77, 84, 90], [0, 1, 1, 0.8, 0.4, 0.0, 0.0, 0.5, 0.35, 0.3])
     m.add('air', air * env[:, None], 0.0, 1.0)
     bird(m, 1.0, 1.9, 'far', gain=1.0, track='bird_far', p=-0.35)
-    m.add('pad', I.pad([38, 45, 50, 57, 62], 8.3, attack=2.6, release=2.0, bright=800, seed=1, air=0.05), 3.0, 0.5)
+    m.add('pad', I.pad([38, 45, 50, 57, 62], 8.3, attack=1.3, release=2.0, bright=800, seed=1, air=0.05), 3.0, 0.75)
     m.add('pad', I.pad([65, 69], 6.5, attack=2.0, release=2.0, bright=1100, seed=2), 4.5, 0.22)
     intro_ney(m, 4.0)
     for t, st in ((6.0, 'A'), (6.9, 'B'), (7.8, 'C')):

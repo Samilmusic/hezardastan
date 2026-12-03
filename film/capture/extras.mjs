@@ -95,7 +95,7 @@ export async function publicExtras(device) {
       await page.evaluate(() => document.querySelector('#ny-form').scrollIntoView({block: 'start'})); await page.evaluate(() => scrollBy(0, -90));
       const meta = {page: 'sheet-music.html', title_fa: 'نت‌یاب'}; const R = [['form', '#ny-form'], ['query', '#ny-query'], ['composer', '#ny-composer'], ['instrument_chip', 'all:#ny-inst .ny-chip'], ['search_button', '#ny-go'], ['summary', '.ny-summary'], ['notice', '.ny-notice'], ['result', 'all:.ny-result'], ['result_action', 'all:.ny-result .st-btn']];
       await shot(page, `sheet_search_${d}_dark_01`, {...meta, step: 1, title_fa: 'نت‌یاب · فرم جست‌وجو', description_en: 'Sheet finder form, empty'}, {rects: R});
-      await page.fill('#ny-query', 'Minuet'); await page.fill('#ny-composer', 'Bach'); await page.evaluate(() => { const i = document.querySelector('#ny-i-piano'); i.checked = true; i.dispatchEvent(new Event('change', {bubbles: true})); });
+      await page.evaluate(() => { const f = document.querySelector('#ny-form'); const c = document.querySelector('#ny-composer'); c.closest('details')?.setAttribute('open', ''); for (const [el, v] of [[f.query, 'Minuet'], [c, 'Bach']]) { el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); } }); await page.evaluate(() => { const i = document.querySelector('#ny-i-piano'); i.checked = true; i.dispatchEvent(new Event('change', {bubbles: true})); });
       await shot(page, `sheet_search_${d}_dark_02`, {...meta, step: 2, title_fa: 'نت‌یاب · جست‌وجوی «Minuet» از Bach برای پیانو', description_en: 'Sheet finder form filled: Minuet / Bach / piano'}, {rects: R});
       await page.evaluate(() => document.querySelector('#ny-form').requestSubmit());
       await page.waitForSelector('.ny-summary', {timeout: 15000}); await settle(page, 400);
@@ -118,7 +118,7 @@ export async function publicExtras(device) {
       await open(page, path, {wait: 800});
       const labels = await page.evaluate(() => [...document.querySelectorAll('main button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim().slice(0, 24)).slice(0, 30));
       console.log(' ', key, 'buttons:', labels.join(' | '));
-      const hit = await page.evaluate(() => { const b = [...document.querySelectorAll('main button')].filter(b => b.getClientRects().length).find(b => /شروع|پخش|صدای مرجع|بشنو/.test(b.textContent)); if (!b) return null; b.scrollIntoView({block: 'center'}); b.click(); return b.textContent.trim(); });
+      const hit = await page.evaluate(() => { const b = [...document.querySelectorAll('main button')].filter(b => b.getClientRects().length).find(b => /شروع|پخش|شنیدن|بشنو/.test(b.textContent)); if (!b) return null; b.scrollIntoView({block: 'center'}); b.click(); return b.textContent.trim(); });
       await page.waitForTimeout(1300);
       if (hit) await shot(page, `${key}_active_${d}_dark`, {page: path.slice(1), step: 1, title_fa: `${fa} · پس از «${hit.slice(0, 20)}»`, description_en: `${key} tool after pressing its main control (“${hit.slice(0, 30)}”). No microphone is available in the capture browser.`}, {rects: [['tool_button', 'all:main button'], ['canvas', 'all:main canvas']]});
     });
@@ -137,7 +137,7 @@ export async function runExtras(only = []) {
   const tasks = [];
   for (const role of ['admin', 'student', 'teacher', 'secretary']) if (want('deep') || want('deep_' + role)) { tasks.push(() => deepRole(role, 'desktop')); if (['student', 'teacher'].includes(role)) tasks.push(() => deepRole(role, 'mobile')); }
   if (want('tools')) tasks.push(() => publicExtras('desktop'), () => publicExtras('mobile'));
-  await pool(tasks, 2);
+  await pool(tasks, Number(process.env.POOL || 2));
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await runExtras(process.argv.slice(2));

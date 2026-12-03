@@ -44,7 +44,7 @@ def _violin_src(midi, need, rng):
         return k, x
     key = (k, need // SR + 1)
     if key not in _long:
-        sus = S.sustain(k, need / SR + 1.0, rng, t_from=0.6, t_to=2.4, grain=0.45)
+        sus = S.sustain(k, need / SR + 1.0, np.random.default_rng(4000 + k), t_from=0.6, t_to=2.4, grain=0.45)
         a = n_(1.6)
         xf = n_(0.4)
         w = np.linspace(0, 1, xf)

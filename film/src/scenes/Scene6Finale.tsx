@@ -87,7 +87,7 @@ export const Scene6Finale: React.FC<{T?: S6Timing; audioAt?: number}> = ({T = S6
         <Img src={staticFile('brand/logo.jpg')} style={{width: L, height: L, display: 'block', marginTop: -L * 0.69}}/>
       </div>
       <Tagline text="جایی که هنر با آینده ملاقات می‌کند" t={t} inAt={T.tag} outAt={T.end + 5} y={vert ? 0.665 : 0.885} size={vert ? 0.05 : 0.04} line={false} font="text" weight={300}/>
-      <div style={{position: 'absolute', left: 0, right: 0, top: (vert ? 0.725 : 0.945) * height, textAlign: 'center', transform: 'translateY(-50%)', fontFamily: FONT_TEXT, fontWeight: 300, fontSize: (vert ? 0.03 : 0.0205) * Math.min(width, height * 1.6), letterSpacing: '0.22em', color: C.gold, opacity: 0.9 * tw(t, T.url, T.url + 1.0, 'power2.out'), direction: 'ltr'}}>avayehezardastan.com</div>
+      <div style={{position: 'absolute', left: 0, right: 0, top: (vert ? 0.725 : 0.945) * height, textAlign: 'center', transform: 'translateY(-50%)', fontFamily: FONT_TEXT, fontWeight: 300, fontSize: (vert ? 0.032 : 0.026) * Math.min(width, height * 1.6), letterSpacing: '0.22em', color: C.goldHi, opacity: 1 * tw(t, T.url, T.url + 1.0, 'power2.out'), direction: 'ltr'}}>avayehezardastan.com</div>
     </div>
   </AbsoluteFill>;
 };

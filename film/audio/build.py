@@ -49,7 +49,7 @@ def main():
         print(render(cuts[0]))
         return
     from multiprocessing import Pool
-    with Pool(2) as p:
+    with Pool(2, maxtasksperchild=1) as p:
         for r in p.imap_unordered(render, cuts, chunksize=1):
             print(r, flush=True)
 
