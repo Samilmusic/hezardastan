@@ -1,0 +1,11 @@
+.bell-review-card p{max-width:68ch;line-height:1.9}.bell-review-card [role=status]{min-height:1.6em;margin-bottom:0}
+dialog.bell-review-dialog{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;border-radius:0;overflow:hidden;background:#211637;color:#fff3f9}
+dialog.bell-review-dialog[open]{display:flex;flex-direction:column}
+.bell-review-dialog::backdrop{background:#211637}
+.bell-review-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none;font-size:13px;padding:3px max(10px,env(safe-area-inset-right)) 3px max(10px,env(safe-area-inset-left));padding-top:max(3px,env(safe-area-inset-top));background:#302048;color:#fff3f9}
+.bell-review-bar button{min-height:30px;background:#533870;color:#fff4dc;padding:2px 9px;border:1px solid #8064a0;border-radius:8px;cursor:pointer}
+.bell-review-dialog iframe{width:100%;min-height:0;flex:1 1 0;border:0;display:block;background:#211637}
+@media(orientation:landscape) and (max-height:380px){
+ .bell-review-bar{position:absolute;z-index:1;left:max(5px,env(safe-area-inset-left));top:3px;padding:0;background:transparent}
+ .bell-review-bar b{display:none}
+}
