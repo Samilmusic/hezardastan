@@ -1,13 +1,13 @@
 (() => {
 'use strict';
-const ID='bell_review', HASH='#bell-review';
+const ID='bell_review', HASHES=new Set(['#kidsland','#bell-review']);
 const isManager=()=>Boolean(uid && token && role==='admin');
 let sequence=0, dialog=null, selectedAccount=null, pending=false;
-menu.splice(1,0,[ID,'♫','پیش‌نمایش بلزلند']);
-views[ID]=()=>isManager()?title('پیش‌نمایش بلزلند','نسخهٔ آزمایشی بازی موسیقی برای هنرجویان ۴ تا ۹ سال')+`<section class="card bell-review-card" aria-labelledby="bell-review-title">
- <h3 id="bell-review-title">بلزِ ۱۱ کلیدی، تمرین ضرب و نت‌خوانی</h3>
- <p>برای امتحان بازی روی گوشی، آن را افقی بگیرید. سه سطح را امتحان کنید: یک نت روی ضرب، همراهی با رنگ، و نت‌خوانی بدون راهنمای رنگی.</p>
- <p>صداها و قطعه‌ها فعلاً نمونه‌اند. بعد از تست، لطفاً به سامیل بگویید چیدمان کلیدها برای دو دست راحت است، تشخیص ضرب درست عمل می‌کند و کدام سطح برای بچه‌ها بهتر است.</p>
+menu.splice(1,0,[ID,'♫','پیش‌نمایش کیدزلند']);
+views[ID]=()=>isManager()?title('پیش‌نمایش کیدزلند','نسخهٔ آزمایشی بازی موسیقی برای هنرجویان ۴ تا ۹ سال')+`<section class="card bell-review-card" aria-labelledby="bell-review-title">
+ <h3 id="bell-review-title">پنج ساز، تمرین ریتم و نت‌خوانی</h3>
+ <p>برای امتحان بازی روی گوشی، آن را افقی بگیرید. بلز، طبلک، ملودیکا، کالیمبا و هنگ‌درام را آزاد بنوازید یا تمرین‌های روی ضرب را امتحان کنید.</p>
+ <p>صداها و قطعه‌ها فعلاً نمونه‌اند. بعد از تست، لطفاً به سامیل بگویید نواختن کدام ساز برای بچه‌ها راحت‌تر است، صداها تا چه حد طبیعی‌اند و کدام تمرین جذاب‌تر است.</p>
  <button class="primary" type="button" id="bell-review-open">اجرای پیش‌نمایش</button>
  <p id="bell-review-status" role="status" aria-live="polite"></p>
  </section>`:'';
@@ -29,9 +29,9 @@ function status(message){
 function mount(html){
  const d=document.createElement('dialog');
  d.className='bell-review-dialog';d.setAttribute('aria-labelledby','bell-review-dialog-label');
- d.innerHTML='<div class="bell-review-bar"><b id="bell-review-dialog-label">بلزلند · نسخهٔ آزمایشی مدیریت</b><button type="button">بازگشت به پنل</button></div>';
+ d.innerHTML='<div class="bell-review-bar"><b id="bell-review-dialog-label">کیدزلند · نسخهٔ آزمایشی مدیریت</b><button type="button">بازگشت به پنل</button></div>';
  const frame=document.createElement('iframe');
- frame.title='بازی بلزلند';
+ frame.title='بازی کیدزلند';
  // Static preview can run audio and scripts, but cannot read the parent,
  // the portal session, or other same-origin browser storage.
  frame.setAttribute('sandbox','allow-scripts');
@@ -59,7 +59,7 @@ async function open(){
 }
 const before=render;
 render=function(){
- if(isManager()&&location.hash===HASH){
+ if(isManager()&&HASHES.has(location.hash)){
   page=ID;history.replaceState(null,'',location.pathname+location.search);
  }
  if((selectedAccount&&selectedAccount!==uid)||!isManager()||page!==ID){if(dialog||pending)drop();}
@@ -69,5 +69,5 @@ render=function(){
   if(b){b.disabled=pending;b.onclick=open;}
  }
 };
-window.addEventListener('hashchange',()=>{if(location.hash===HASH&&isManager())go(ID);});
+window.addEventListener('hashchange',()=>{if(HASHES.has(location.hash)&&isManager())go(ID);});
 })();
