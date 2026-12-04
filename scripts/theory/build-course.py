@@ -79,8 +79,8 @@ def question(topic,v,skill):
   return {'prompt':f'میزان {capacity}/۴ را با افزودن نت‌ها کامل کن. کشش موجود: {used} ضرب.','type':'rhythm','answer':str(capacity-used).removesuffix('.0'),'choices':['0.5','1','2'],'target':capacity,'used':used,'explanation':'جمع کشش نت‌های اضافه‌شده باید دقیقاً جای خالی میزان را پر کند.','visual':{'kind':'rhythm','notes':[60],'beats':[used]}}
  if topic in ['rests','eighth','syncopation','analysis_rhythm'] and skill=='listen':
   patterns=[[1,1],[.5,.5,1],[1,.5,.5],[.5,1,.5]]
-  correct=v%4; others=[(correct+1)%4,(correct+2)%4]; ids=['الف','ب','ج'];arr=[correct]+others
-  return {'prompt':'ریتم را بشنو؛ کدام نت‌نویسی با آن مطابق است؟','type':'choice','answer':'الف','choices':ids,'choice_visuals':{k:{'notes':[60]*len(patterns[i]),'beats':patterns[i]} for k,i in zip(ids,arr)},'audio':demo([60]*len(patterns[correct]),patterns[correct],count=True),'requires_audio':True,'explanation':'کشش‌ها به ترتیب '+ '، '.join(map(str,patterns[correct]))+' ضرب سیاه هستند.'}
+  correct=v%4; others=[(correct+1)%4,(correct+2)%4]; ids=['rhythm-1','rhythm-2','rhythm-3']; insertion=v%3; arr=others[:insertion]+[correct]+others[insertion:]
+  return {'prompt':'ریتم را بشنو؛ کدام نت‌نویسی با آن مطابق است؟','type':'choice','answer':ids[insertion],'choices':ids,'choice_visuals':{k:{'notes':[60]*len(patterns[i]),'beats':patterns[i]} for k,i in zip(ids,arr)},'audio':demo([60]*len(patterns[correct]),patterns[correct],count=True),'requires_audio':True,'explanation':'کشش‌ها به ترتیب '+ '، '.join(map(str,patterns[correct]))+' ضرب سیاه هستند.'}
  r=[60,62,65,67][v%4]; up=skill=='listen'; number=skill=='apply'
  if topic in ['pitch','steps']:
   delta=[2,4,-3,-5][v%4];a='زیرتر' if delta>0 else 'بم‌تر';return mc('صدای دوم نسبت به اول چه تغییری کرد؟',a,['زیرتر','بم‌تر','هم‌ارتفاع','فقط بلندتر'], 'نت دوم '+a+' است؛ ولوم هر دو یکسان است.',None,demo([r,r+delta]))
@@ -147,6 +147,35 @@ def question(topic,v,skill):
  if topic in ['cadence','analysis_cadence']:
   tonic=[60,62,65,67][v];dom=name(tonic+7);return mc('در '+name(tonic)+' ماژور، کدام آکورد پیش از تونیک رابطهٔ V–I می‌سازد؟',dom+' ماژور',[name(n)+' ماژور' for n in [60,62,64,65,67,69]],'نمایان روی درجهٔ پنجم گام ساخته می‌شود.')
  raise ValueError(topic)
+def public_question(topic, skill):
+ # Separate lesson-specific variants for the first concept and two correlated skills.
+ if topic=='pitch' and skill=='recognize':
+  return mc('ویژگی‌ای که مشخص می‌کند کدام صدا زیرتر یا بم‌تر است چه نام دارد؟','زیر و بمی',['بلندی','کشش','رنگ صدا'],'زیر و بمی همان ارتفاع صداست؛ ولوم، مدت و رنگ صدا جدا هستند.')
+ if topic=='pitch' and skill=='apply':
+  return mc('اگر همان نت را آرام‌تر بنوازی، زیر و بمی‌اش چه تغییری می‌کند؟','تغییر نمی‌کند',['زیرتر می‌شود','بم‌تر می‌شود','دو برابر می‌شود'],'آرام‌تر کردن یک نت فقط بلندی آن را کم می‌کند، نه ارتفاع را.')
+ if topic=='steps' and skill=='recognize':
+  return mc('در ملودی، تکرار نت قبلی چه جهتی دارد؟','هم‌ارتفاع',['صعودی','نزولی'],'وقتی ارتفاع نت عوض نشده، حرکت نه رو به بالاست نه رو به پایین.')
+ if topic=='steps' and skill=='apply':
+  return mc('مسیر دو، می، ر چه جهت‌هایی دارد؟','بالا، سپس پایین',['پایین، سپس بالا','فقط بالا','بدون تغییر'],'می از دو بالاتر است و ر از می پایین‌تر.')
+ if topic=='sound' and skill=='recognize':
+  return mc('چه ویژگی‌ای کمک می‌کند صدای پیانو را از ویولن تشخیص بدهیم؟','رنگ صدا',['ارتفاع','مدت','تمپو'],'دو ساز می‌توانند یک نت را بزنند اما کیفیت شنیداری متفاوتی داشته باشند.')
+ if topic=='sound' and skill=='apply':
+  return mc('اگر دو اجرای یک نت هم‌ارتفاع باشند ولی یکی دیرتر تمام شود، چه چیزی فرق دارد؟','کشش',['نام نت','زیر و بمی','محدودهٔ صوتی'],'زمانی که نت ادامه پیدا می‌کند همان کشش آن است.')
+ return question(topic,0,skill)
+
+def distinct_public(candidate, already, lesson, skill, distractors):
+ fingerprint=lambda q: json.dumps([q['prompt'],q.get('audio'),q.get('visual'),q.get('choice_visuals')],sort_keys=True,ensure_ascii=False)
+ if fingerprint(candidate) not in already:
+  already.add(fingerprint(candidate))
+  return candidate
+ # Avoid triplicating identical templates. Give the duplicate slot a concept-check
+ # tied to this lesson rather than recycling an official assessment item.
+ takeaway=lesson['takeaway']
+ prompts={'recognize':'نکتهٔ اصلی درس «{}» چیست؟','apply':'برای به‌خاطر سپردن درس «{}»، کدام جمله را انتخاب می‌کنی؟','listen':'کدام یادآوری با موضوع درس «{}» ارتباط مستقیم دارد؟'}
+ result=mc(prompts[skill].format(lesson['title']),takeaway,distractors,'جمع‌بندی درس: '+takeaway)
+ already.add(fingerprint(result))
+ return result
+
 lessons=[];questions=[];practice=[];levels=[]
 for level,(title,subtitle,items) in enumerate(units,1):
  levels.append({'level':level,'title':title,'subtitle':subtitle})
@@ -176,10 +205,15 @@ for level,(title,subtitle,items) in enumerate(units,1):
   demos['bass']['clef']='bass'
   ld={'id':lid,'level':level,'index':index,'topic':topic,'title':title,'paragraphs':[p1,p2],'takeaway':tip,'demo':demos.get(topic,demo()),'minutes':6}
   lessons.append(ld)
+  already=set()
+  distractors=[x[4] for x in items if x[0]!=topic][:3]
   for skill in ['recognize','apply','listen']:
-   for v in range(4):
+   public_q=distinct_public(public_question(topic,skill),already,ld,skill,distractors)
+   public_q.update(id=f'{lid}-{skill}-0',lesson_id=lid,level=level,skill=skill)
+   practice.append(public_q)
+   for v in range(1,4):
     q=question(topic,v,skill);q.update(id=f'{lid}-{skill}-{v}',lesson_id=lid,level=level,skill=skill)
-    (practice if v==0 else questions).append(q)
+    questions.append(q)
 public={'version':'20261204.1','title':'نردبان نوا','subtitle':'بشنو، یاد بگیر، بالا برو.','levels':levels,'lessons':lessons}
 (ROOT/'dist/theory/course.json').write_text(json.dumps(public,ensure_ascii=False,indent=2)+'\n')
 (ROOT/'content/theory/questions.json').write_text(json.dumps(questions,ensure_ascii=False,indent=2)+'\n')
