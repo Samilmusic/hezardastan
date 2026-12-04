@@ -89,7 +89,7 @@ function setStep(n,focus=true){
  panels.forEach((x,i)=>{x.hidden=i!==n});
  steps.forEach((x,i)=>{x.classList.toggle('done',i<n);if(i===n)x.setAttribute('aria-current','step');else x.removeAttribute('aria-current')});
  $('.meter',planner).textContent=`مرحلهٔ ${count.format(n+1)} از ۳`;
- back.hidden=n===0;next.textContent=n===2?'دیدن درخواست جلسهٔ آشنایی':'ادامه';updateButton();
+ back.hidden=n===0;next.textContent=n===2?'ادامهٔ ثبت‌نام رایگان':'ادامه';updateButton();
  if(focus)$(`[data-step="${n}"] h3`,form).focus({preventScroll:true});
 }
 function beginPlan(b,instrument='unsure',audience='',level='first'){
@@ -116,6 +116,7 @@ form.addEventListener('submit',e=>{
  const picked=form.querySelector('input[name=session]:checked');
  const record=state.get(dialogClock.out), d=record.dates[Number(picked?.value)];
  if(!d)return;
+ try{sessionStorage.setItem('diyar.pending.intro.v1',JSON.stringify({audience:form.elements.audience.value,instrument:form.elements.instrument.value,skill:form.elements.level.value,preferred_tz:record.actual,preferred_at:d.toISOString()}));}catch{}
  const instrument=form.elements.instrument.selectedOptions[0].textContent;
  const level=form.elements.level.selectedOptions[0].textContent;
  $('#summary').textContent=`${instrument} · ${level} | ${record.chosen}: ${format(record.actual,d)} | تهران: ${format(TEHRAN,d)}`;

@@ -5,3 +5,5 @@
 .portal-path .button[aria-pressed=true]{background:#1a6257;color:#fff4d8}.portal-path .button[aria-pressed=true]::before{background:#f6d48d}
 .method-tags{list-style:none;padding:0}.method-tags li{border:1px solid #bc9e6d;border-radius:7px;padding:.27rem .53rem;color:#5d3c2a}
 .lesson-card>p{margin-block:.5rem}.lesson-card .button+.panel-note{margin-bottom:.6rem}
+.portal-link{display:inline-block;margin:.6rem 0;color:#744b2e;text-decoration:underline;text-underline-offset:.2em}.access-card .agree{display:flex;align-items:flex-start;gap:.45rem;margin:.7rem 0}.access-card .agree input{width:auto;min-height:0;margin:.42rem 0 0;accent-color:#225f54}.access-card #sign-out{margin-top:1rem}.lesson-card p{overflow-wrap:anywhere}.access-card [hidden]{display:none!important}
+.access-card select,.access-card textarea{display:block;width:100%;min-height:44px;border:1px solid #b59a70;border-radius:8px;background:#fff8e7;padding:.42rem .6rem;margin:.35rem 0 .8rem}#request-detail{white-space:pre-line}
