@@ -627,7 +627,7 @@ html[data-theme=dark] .ha-panel .ha-primary{border:1px solid #b08a6b}
 html[data-theme=dark] .ha-composer{background:#22201d}
 html[data-theme=dark] .ha-composer textarea{border:1px solid #41392c;background:#242422;color:#e0cbbf}
 html[data-theme=dark] .ha-composer textarea::placeholder{color:#c2b1a1}
-html[data-theme=dark] .ha-privacy{background:#22201d;color:#c0b3a3}
+html[data-theme=dark] .ha-privacy{background:#22201d;color:#c8baad}
 html[data-theme=dark] .ha-draft,html[data-theme=dark] .ha-preview{background:#1f1c17;border:1px solid #443929}
 html[data-theme=dark] .ha-draft input,html[data-theme=dark] .ha-draft select,html[data-theme=dark] .ha-draft textarea{background:#242422;border:1px solid #433a2d;color:#dec9bd}
 html[data-theme=dark] .ha-draft small,html[data-theme=dark] .ha-preview small{color:#cfbba9}

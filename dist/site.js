@@ -33,7 +33,7 @@ let ticking=false;const onScroll=()=>{if(ticking)return;ticking=true;requestAnim
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 
 /* ---------------------------------------------------------- HezarAva: loaded only when someone asks for it */
-const V='20261126-refined';let havaP=null,havaReady=false;
+const V='20261204-audit';let havaP=null,havaReady=false;
 const css=href=>new Promise(res=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=l.onerror=()=>res();document.head.append(l);});
 const js=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.async=false;s.onload=()=>res();s.onerror=()=>rej(new Error(src));document.body.append(s);});
 function loadHava(){return havaP||(havaP=Promise.all([css('hezarava-guide.css?v='+V),css('hezarava-assistant.css?v='+V)])

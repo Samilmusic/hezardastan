@@ -190,3 +190,11 @@
   .hm-world-copy .st-btn{align-self:stretch}
 }
 @media (prefers-reduced-motion:reduce){.hm-world-art img{transition:none}}
+
+/* On small portrait screens the path and enrolment controls come first. */
+@media (max-width:767px) and (orientation:portrait){
+ .hm-hero .hm-hero-art{order:0}
+ .hm-hero .st-arch-window{height:clamp(185px,27svh,270px)}
+ .hm-hero .st-actions{align-items:stretch}
+ .hm-hero .st-actions .st-btn--link{align-self:flex-start}
+}

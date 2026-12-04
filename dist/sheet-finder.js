@@ -1,6 +1,6 @@
 // نت‌یاب هزاردستان — public client. Uses the server function when it is deployed; otherwise searches the bundled open
 // Mutopia catalogue locally and says so. Never fabricates results, never labels an unverified link as a download.
-import { INSTRUMENTS, validateInput, searchCatalog, suggestions } from './sheet-core.mjs';
+import { INSTRUMENTS, validateInput, searchCatalog, suggestions, safeUrl } from './sheet-core.mjs';
 
 const ENDPOINT = 'https://azastzjxnzjaloxmnbfd.supabase.co/functions/v1/sheet-finder';
 const KEY = 'sb_publishable_BPYP79Lh70nWiwxExhRBvw_dRgVsed7';
@@ -75,13 +75,17 @@ if (form && out && grid) {
     row('قالب', r.format ? r.format + ' · بررسی‌شده' : 'بررسی‌نشده');
     li.append(meta);
     const act = el('div', 'ny-actions');
-    if (r.download) {
-      const a = el('a', 'st-btn st-btn--primary', 'دانلود نت'); a.href = r.download; a.rel = 'noopener noreferrer'; a.target = '_blank';
+    const download = safeUrl(r.download), pageUrl = safeUrl(r.pageUrl);
+    if (download) {
+      const a = el('a', 'st-btn st-btn--primary', 'دانلود نت'); a.href = download.href; a.rel = 'noopener noreferrer'; a.target = '_blank';
       act.append(a);
       if (r.verifiedAt) act.append(el('small', 'ny-when', 'فایل در ' + new Date(r.verifiedAt).toLocaleString('fa-IR', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' }) + ' در دسترس بود؛ ممکن است بعداً تغییر کند.'));
     }
-    const src = el('a', r.download ? 'st-btn st-btn--link' : 'st-btn st-btn--secondary', 'مشاهده در منبع'); src.href = r.pageUrl; src.rel = 'noopener noreferrer'; src.target = '_blank';
-    act.append(src);
+    if (pageUrl) {
+      const src = el('a', download ? 'st-btn st-btn--link' : 'st-btn st-btn--secondary', 'مشاهده در منبع');
+      src.href = pageUrl.href; src.rel = 'noopener noreferrer'; src.target = '_blank'; act.append(src);
+    }
+    if (!download && !pageUrl) act.append(el('span', 'ny-when', 'لینک معتبر در دسترس نیست.'));
     li.append(act);
     return li;
   }
