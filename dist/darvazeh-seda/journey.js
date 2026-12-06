@@ -32,11 +32,10 @@
   if(!panel)return;
   const tabs=[...document.querySelectorAll('.journey-tabs [role=tab]')];
   const marker=[...document.querySelectorAll('.journey-meter i')];
-  const photo=$('journey-photo'), timerButton=$('journey-play');
+  const photo=$('journey-photo');
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let index=0,timer;
+
   function show(n,{focus=false,animate=true,announce=true}={}) {
-    index=n;
     const d=data[n];
     tabs.forEach((tab,i)=>{
       tab.setAttribute('aria-selected',String(i===n));
@@ -61,31 +60,14 @@
     if(announce)$('journey-status').textContent='مقصد '+(n+1).toLocaleString('fa-IR')+' از ۴';
     if(focus)tabs[n].focus();
   }
-  function stop(){
-    if(timer){clearInterval(timer);timer=undefined}
-    timerButton.setAttribute('aria-pressed','false');
-    $('journey-play-label').textContent='پخش سفر آهنگ';
-    timerButton.querySelector('.journey-play-icon').textContent='▷';
-  }
   tabs.forEach((tab,i)=>{
-    tab.addEventListener('click',()=>{stop();show(i)});
+    tab.addEventListener('click',()=>{show(i)});
     tab.addEventListener('keydown',e=>{
       const next={ArrowLeft:(i+1)%4,ArrowRight:(i+3)%4,Home:0,End:3}[e.key];
       if(next===undefined)return;
-      e.preventDefault();stop();show(next,{focus:true});
+      e.preventDefault();show(next,{focus:true});
     });
   });
-  timerButton.addEventListener('click',()=>{
-    if(timer){stop();return}
-    if(reduced.matches){show((index+1)%data.length);return}
-    show(0);
-    timerButton.setAttribute('aria-pressed','true');
-    $('journey-play-label').textContent='توقف سفر آهنگ';
-    timerButton.querySelector('.journey-play-icon').textContent='Ⅱ';
-    timer=setInterval(()=>{if(index===data.length-1){stop();return;}show(index+1,{announce:false})},5700);
-  });
-  document.querySelector('.motion-toggle')?.addEventListener('click',stop);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
-  reduced.addEventListener('change',stop);
+  document.querySelectorAll('[data-studio-tab]').forEach(link=>link.addEventListener('click',()=>{show(Number(link.dataset.studioTab),{focus:true,animate:false})}));
   show(0,{animate:false});
 })();

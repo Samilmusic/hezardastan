@@ -9,8 +9,7 @@ const back=document.querySelector("#back-step");
 const next=document.querySelector("#next-step");
 const number=new Intl.NumberFormat("fa-IR");
 let step=0, trigger;
-function value(index) {return panels[index].querySelector("input:checked")?.value}
-function updateNext(){next.disabled=!value(step)}
+function updateNext(){next.disabled=step===0?!form.elements.release.value:!(form.elements.assets.value&&form.elements.rights.value)}
 function showStep(index,focus=true){
   step=index;
   result.hidden=true;
@@ -18,9 +17,9 @@ function showStep(index,focus=true){
   form.hidden=false;
   panels.forEach((p,i)=>{p.hidden=i!==index;p.toggleAttribute("data-current",i===index)});
   marks.forEach((m,i)=>{m.classList.toggle("done",i<index);if(i===index)m.setAttribute("aria-current","step");else m.removeAttribute("aria-current")});
-  track.querySelector("#wizard-count").textContent=`مرحلهٔ ${number.format(index+1)} از ${number.format(panels.length)}`;
+  track.querySelector("#wizard-count").textContent=`مرحلهٔ ${number.format(index+1)} از ${number.format(marks.length)}`;
   back.hidden=index===0;
-  next.textContent=index===2?"دیدن چک‌لیست من":"مرحلهٔ بعد";
+  next.textContent=index===1?"دیدن چک‌لیست من":"مرحلهٔ بعد";
   updateNext();
   if(focus)panels[index].querySelector("h3").focus({preventScroll:true});
 }
@@ -39,69 +38,25 @@ form.addEventListener("change",updateNext);
 back.addEventListener("click",()=>showStep(Math.max(0,step-1)));
 form.addEventListener("submit",e=>{
   e.preventDefault();
-  if(!value(step))return;
-  if(step<2){showStep(step+1);return}
-  const album=value(0)==="album";
-  const returning=value(1)==="returning";
-  const ready=value(2)==="ready";
+  if(next.disabled)return;
+  if(step===0){showStep(1);return}
+  const album=form.elements.release.value==="album";
+  const ready=form.elements.assets.value==="ready";
+  const held=form.elements.rights.value==="clear";
   const name=album?"آلبوم":"تک‌آهنگ";
   const usd=album?20:5;
   document.querySelector("#result-title").textContent=`برنامهٔ ${name} · ${number.format(usd)} دلار`;
-  document.querySelector("#selection-summary").textContent=`${returning?"سابقهٔ انتشار داری":"انتشار اول"} · ${ready?"فایل و کاور آماده‌ان":"فایل یا کاور هنوز آماده نیست"}`;
+  document.querySelector("#selection-summary").textContent=`${held?"حقوق انتشار مشخصه":"حقوق انتشار نیاز به بررسی داره"} · ${ready?"فایل و کاور آماده‌ان":"فایل یا کاور هنوز آماده نیست"}`;
   const items=[
     ready?"کیفیت خروجی صدا و خوانایی کاور را یک بار دیگر چک کن. اطلاعات عوامل و مجوزهای لازم را کنار فایل‌ها بگذار.":"فایل نهایی را به‌صورت WAV و کاور مربع آماده کن. اعتبار عوامل و مجوزهای بیت، سمپل یا کاور را هم بررسی کن.",
     album?"ترتیب قطعه‌ها، شمارهٔ ترک‌ها و اطلاعات عوامل هر قطعه را آماده کن.":"نام قطعه، نام هنری و اطلاعات عوامل را با املایی که باید روی سرویس‌ها دیده شود مشخص کن.",
-    returning?"لینک پروفایل‌های فعلی Spotify و Apple Music را آماده کن تا اثر اشتباهی به صفحهٔ هم‌نام نرود.":"بعد از انتشار اول، صفحهٔ هنرمند را در اسپاتیفای پیدا کن و برای دسترسی Spotify for Artists و شرایط کانال رسمی یوتیوب اقدام کن.",
+    held?"اطلاعات عوامل و مدرک مجوزها را نگه دار. اگر صفحهٔ هنرمند داری، لینک دقیق آن را هم آماده کن.":"قبل از ارسال، سهم همکارها و اجازهٔ کتبی استفاده از بیت، سمپل یا بازخوانی را روشن کن.",
     "برای ارسال تا تاریخ دلخواه زمان کافی بگذار. بعد از انتشار، لینک‌های اثر و گزارش حق پخش را بررسی کن."
   ];
   document.querySelector("#list").replaceChildren(...items.map(item=>{const li=document.createElement("li");li.textContent=item;return li}));
-  track.hidden=true;form.hidden=true;result.hidden=false;result.focus({preventScroll:true});
+  track.querySelector("#wizard-count").textContent="مرحلهٔ ۳ از ۳"; marks.forEach((m,i)=>{m.classList.toggle("done",i<2);if(i===2)m.setAttribute("aria-current","step");else m.removeAttribute("aria-current")});form.hidden=true;result.hidden=false;result.focus({preventScroll:true});
 });
 document.querySelector("#edit").addEventListener("click",()=>showStep(0));
-
-const stage=document.querySelector(".hero");
-const motionControl=document.querySelector(".motion-toggle");
-const flightMap=document.querySelector(".flight-map");
-const root=document.documentElement;
-const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-const finePointer=window.matchMedia("(hover: hover) and (pointer: fine)");
-let paused=false, nextFrame=0, pos=[0,0];
-function syncMotion() {
-  root.classList.toggle("motion-paused",paused);
-  motionControl.hidden=reduced.matches;
-  motionControl.setAttribute("aria-pressed", String(paused));
-  motionControl.title=paused ? "از سر گرفتن انیمیشن" : "توقف انیمیشن";
-  if (paused || reduced.matches) { resetStage(); flightMap?.pauseAnimations?.(); }
-  else { flightMap?.unpauseAnimations?.(); }
-}
-function setStage(x,y) {
-  stage.style.setProperty("--mx",`${x.toFixed(2)}px`);
-  stage.style.setProperty("--my",`${y.toFixed(2)}px`);
-}
-function resetStage() {
-  if(nextFrame){cancelAnimationFrame(nextFrame);nextFrame=0}
-  setStage(0,0);
-}
-motionControl.addEventListener("click",()=>{paused=!paused;syncMotion()});
-reduced.addEventListener?.("change",syncMotion);
-syncMotion();
-stage.addEventListener("pointermove",e=>{
-  if(paused||reduced.matches||!finePointer.matches) return;
-  const r=stage.getBoundingClientRect();
-  pos=[(e.clientX-r.left)/r.width*32-16,(e.clientY-r.top)/r.height*24-12];
-  if(!nextFrame) nextFrame=requestAnimationFrame(()=>{nextFrame=0;setStage(...pos)});
-},{passive:true});
-stage.addEventListener("pointerleave",resetStage);
-if("IntersectionObserver" in window) {
-  const observer=new IntersectionObserver(entries=>{
-    for(const entry of entries) {
-      if(!entry.isIntersecting) continue;
-      entry.target.classList.add("seen");
-      observer.unobserve(entry.target);
-    }
-  },{threshold:.14});
-  document.querySelectorAll(".platform-grid,.profiles,.steps,.plans").forEach(el=>observer.observe(el));
-}
 
 const ytDialog=document.querySelector("#yt-guide");
 const ytForm=document.querySelector("#yt-form");
@@ -146,7 +101,7 @@ function openYT(button) {
   ytQuestion.textContent=ytData[ytMode].question;
   ytOptions.setAttribute("role","radiogroup");
   ytOptions.setAttribute("aria-labelledby","yt-question");
-  const tileTemplate=document.querySelector('[data-panel="2"] .wizard-option');
+  const tileTemplate=document.querySelector('[data-panel="0"] .wizard-option');
   ytOptions.replaceChildren(...ytData[ytMode].choices.map(([value,title,caption],i)=>{
     const tile=tileTemplate.cloneNode(true), input=tile.querySelector("input");
     input.name="yt-state";input.value=value;input.checked=false;
