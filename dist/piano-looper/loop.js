@@ -43,36 +43,56 @@ chords.addEventListener('input',preview);meter.addEventListener('change',preview
 function setUI(){
  const locked=loading||Boolean(session);
  for(const el of config)el.disabled=locked;
- play.disabled=locked;stop.disabled=!locked;
+ play.disabled=locked||rendering;stop.disabled=!locked;renderButton.disabled=rendering;
+ if(rendering)for(const el of config)el.disabled=true;
+}
+function setPlaybackSession(){
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+}
+async function loadSamples(decoder){
+ if(buffers)return buffers;
+ if(!soundPromise)soundPromise=(async()=>{
+  const signal=typeof AbortSignal.timeout==='function'?AbortSignal.timeout(15000):undefined;
+  const response=await fetch(new URL('./salamander-v1.mp3',import.meta.url),{signal});
+  if(!response.ok)throw Error('piano bank unavailable');
+  const decoded=await decoder.decodeAudioData(await response.arrayBuffer());
+  const frames=Math.round(slice*decoded.sampleRate);
+  if(decoded.length<frames*refs.length-4096)throw Error('incomplete piano bank');
+  buffers=refs.map((_,i)=>{
+   const target=decoder.createBuffer(decoded.numberOfChannels,frames,decoded.sampleRate);
+   for(let c=0;c<decoded.numberOfChannels;c++)target.copyToChannel(decoded.getChannelData(c).subarray(i*frames,(i+1)*frames),c);
+   return target;
+  });
+  return buffers;
+ })().catch(e=>{soundPromise=null;throw e});
+ return soundPromise;
 }
 async function bank(){
+ setPlaybackSession();
  const Audio=window.AudioContext||window.webkitAudioContext;
- if(!Audio)throw Error('این مرورگر پخش تعاملی صدا را پشتیبانی نمی‌کند.');
+ if(!Audio)throw Error('no Web Audio');
  if(!context){
   context=new Audio();
   const limited=context.createDynamicsCompressor();limited.threshold.value=-14;limited.knee.value=14;limited.ratio.value=3;limited.connect(context.destination);
   master=context.createGain();master.connect(limited);setVolume();
- }
- await context.resume();
- if(buffers)return;
- if(!soundPromise)soundPromise=(async()=>{
-  const response=await fetch(new URL('./salamander-v1.mp3',import.meta.url),{signal:AbortSignal.timeout?AbortSignal.timeout(15000):undefined});
-  if(!response.ok)throw Error('فایل پیانو لود نشد؛ دوباره امتحان کن.');
-  const decoded=await context.decodeAudioData(await response.arrayBuffer());
-  const frames=Math.round(slice*decoded.sampleRate);
-  if(decoded.length<frames*refs.length-4096)throw Error('فایل پیانو ناقص است.');
-  buffers=refs.map((_,i)=>{
-   const target=context.createBuffer(decoded.numberOfChannels,frames,decoded.sampleRate);
-   for(let c=0;c<decoded.numberOfChannels;c++)target.copyToChannel(decoded.getChannelData(c).subarray(i*frames,(i+1)*frames),c);
-   return target;
+  context.addEventListener('statechange',()=>{
+   if(session&&context.state!=='running'){halt(false);message('صدا مکث شد. پخش را دوباره بزن یا پخش سازگار را امتحان کن.');}
   });
- })().catch(e=>{soundPromise=null;throw e});
- await soundPromise;
+ }
+ let timer;
+ try{
+  const ready=context.resume();
+  await Promise.race([ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('audio resume timed out')),2600)})]);
+ }finally{clearTimeout(timer)}
+ if(context.state!=='running')throw Error('audio not running');
+ await loadSamples(context);
+ if(context.state!=='running')throw Error('audio interrupted');
 }
 function note(s,e,t){
+ const ctx=s.ctx||context;
  const nearest=Math.max(0,Math.min(refs.length-1,Math.round((e.note-36)/3)));
- const source=context.createBufferSource(), gain=context.createGain(), filter=context.createBiquadFilter();
- source.buffer=buffers[nearest];
+ const source=ctx.createBufferSource(), gain=ctx.createGain(), filter=ctx.createBiquadFilter();
+ source.buffer=(s.bank||buffers)[nearest];
  source.playbackRate.value=2**((e.note-refs[nearest])/12);
  filter.type='lowpass';filter.frequency.value=2700+e.gain*5500;
  source.connect(filter);filter.connect(gain);gain.connect(s.bus);
@@ -82,7 +102,8 @@ function note(s,e,t){
  source.start(t);source.stop(t+end);source.onended=()=>{source.disconnect();gain.disconnect();filter.disconnect()};
 }
 function tick(s,t,accent){
- const source=context.createOscillator(),g=context.createGain();source.frequency.value=accent?1320:940;
+ const ctx=s.ctx||context;
+ const source=ctx.createOscillator(),g=ctx.createGain();source.frequency.value=accent?1320:940;
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(accent?.16:.10,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.055);
  source.connect(g);g.connect(s.bus);source.start(t);source.stop(t+.057);source.onended=()=>{source.disconnect();g.disconnect()};
 }
@@ -129,9 +150,69 @@ function halt(show=true){
  }
  setUI();preview();if(show)message('لوپ متوقف شد');
 }
+// A browser-native file player offers a second output route for phones / in-app browsers.
+const compatible=$('compatible'), renderButton=$('render-loop'), player=$('native-player');
+let objectURL='', rendering=false;
+function clearPlayer(){
+ if(!objectURL)return;
+ player.pause();player.removeAttribute('src');player.load();player.hidden=true;
+ URL.revokeObjectURL(objectURL);objectURL='';
+}
+for(const el of [...config,volume]){el.addEventListener('input',clearPlayer);el.addEventListener('change',clearPlayer)}
+make.addEventListener('click',clearPlayer);
+player.addEventListener('play',()=>{setPlaybackSession();if(session||loading)halt(false);message('پخش سازگار در حال اجراست.');});
+player.addEventListener('pause',()=>{if(objectURL&&!rendering&&!session&&!loading)message('پخش سازگار مکث شد.');});
+player.addEventListener('error',()=>{if(objectURL)message('پخش‌گر گوشی باز نشد. صفحه را در Safari باز کن.');});
+function encodeWave(rendered){
+ const {length,sampleRate,numberOfChannels:channels}=rendered;
+ const ab=new ArrayBuffer(44+length*channels*2), v=new DataView(ab);
+ const tag=(i,s)=>{for(let j=0;j<s.length;j++)v.setUint8(i+j,s.charCodeAt(j))};
+ tag(0,'RIFF');v.setUint32(4,ab.byteLength-8,true);tag(8,'WAVE');tag(12,'fmt ');
+ v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);
+ v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*channels*2,true);
+ v.setUint16(32,channels*2,true);v.setUint16(34,16,true);tag(36,'data');
+ v.setUint32(40,ab.byteLength-44,true);
+ const pcm=Array.from({length:channels},(_,i)=>rendered.getChannelData(i));
+ const fade=Math.round(sampleRate*.024);
+ for(let i=0;i<length;i++)for(let c=0;c<channels;c++){
+  const y=Math.max(-1,Math.min(1,pcm[c][i]*Math.min(1,(length-1-i)/fade)));
+  v.setInt16(44+(i*channels+c)*2,Math.round(y*32767),true);
+ }
+ return new Blob([ab],{type:'audio/wav'});
+}
+renderButton.addEventListener('click',async()=>{
+ if(rendering)return;
+ if(session||loading)halt(false);
+ clearPlayer();setPlaybackSession();
+ const p=pieces(),bpm=Number(tempo.value), Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ if(!p){chords.focus();return}if(!Number.isInteger(bpm)||bpm<40||bpm>200){message('تمپو باید عددی بین ۴۰ و ۲۰۰ باشد.');tempo.focus();return}
+ const rows=expand(p), spec=meterSpec(meter.value), pulse=60/bpm*spec.pulseFactor, bar=pulse*spec.pulses;
+ const seconds=rows.length*bar;
+ if(seconds>60){message('پخش سازگار از لوپ تا ۶۰ ثانیه پشتیبانی می‌کند. توالی را کوتاه‌تر کن.');return}
+ if(!Offline){message('این مرورگر پخش سازگار را پشتیبانی نمی‌کند. در Safari بازش کن.');return}
+ rendering=true;setUI();message('در حال آماده‌کردن همین آکوردها برای پخش‌گر گوشی…');
+ try{
+  const hz=32000,offline=new Offline(2,Math.ceil(seconds*hz),hz);
+  const values=await loadSamples(offline);
+  const bus=offline.createGain(),limiter=offline.createDynamicsCompressor();
+  limiter.threshold.value=-14;limiter.ratio.value=3;bus.gain.value=Number(volume.value)/100*.77;
+  bus.connect(limiter);limiter.connect(offline.destination);
+  const s={ctx:offline,bank:values,bus,unit:pulse/spec.sub};
+  for(let i=0;i<rows.length;i++){
+   for(const e of arrangement(rows[i],spec.pulses,spec.sub,pattern.value,i))note(s,e,i*bar+e.step*s.unit+(e.offset||0));
+   if(click.checked)for(let j=0;j<spec.pulses;j++)tick(s,i*bar+j*pulse,j===0||(spec.pulses===6&&j===3));
+  }
+  objectURL=URL.createObjectURL(encodeWave(await offline.startRendering()));
+  player.src=objectURL;player.hidden=false;
+  message('آماده شد؛ دکمهٔ Play خود پخش‌گر پایین را بزن.');
+ }catch(e){message('پخش سازگار آماده نشد. صفحه را مستقیم در Safari باز کن.');}
+ finally{rendering=false;setUI();}
+});
+
 stop.addEventListener('click',()=>halt());
 play.addEventListener('click',async()=>{
- if(loading||session)return;
+ if(loading||session||rendering)return;
+ player.pause();
  const parsed=pieces();if(!parsed){chords.focus();return}
  const bpm=Number(tempo.value);
  if(!Number.isInteger(bpm)||bpm<40||bpm>200){message('تمپو باید عددی بین ۴۰ و ۲۰۰ باشد.');tempo.focus();return}
@@ -146,8 +227,8 @@ play.addEventListener('click',async()=>{
   s.timer=setInterval(()=>schedule(s),30);draw(s);
  }catch(e){
   if(token!==ticket)return;
-  halt(false);message('صدا آماده نشد. دوباره پخش را بزن یا این صفحه را در Safari یا Chrome باز کن.');
+  halt(false);compatible.open=true;message('پخش مستقیم شروع نشد. پخش سازگار پایین را امتحان کن.');
  }
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(session||loading)){halt(false);message('با خروج از صفحه، پخش متوقف شد.')}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){player.pause();if(session||loading){halt(false);message('با خروج از صفحه، پخش متوقف شد.')}}});
 preview();

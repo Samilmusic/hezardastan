@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#201713"><meta name="description" content="همراه پیانوی آوای هزاردستان: ساخت چرخهٔ آکورد و تمرین ساز روی آرپژ پیانو."><title>هم‌نواز | لوپر پیانوی آوای هزاردستان</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="./loop.css?v=1"><script src="./loop.js?v=1" type="module"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#201713"><meta name="description" content="همراه پیانوی آوای هزاردستان: ساخت چرخهٔ آکورد و تمرین ساز روی آرپژ پیانو."><title>هم‌نواز | لوپر پیانوی آوای هزاردستان</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="./loop.css?v=2"><script src="./loop.js?v=2" type="module"></script></head>
 <body><header class="head"><div class="wrap"><a href="/">آوای هزاردستان</a><span>اتاق تمرین</span></div></header>
 <main id="main" class="wrap"><section class="intro"><p class="tag">هم‌نواز / PIANO LOOPER</p><h1>تو ساز بزن.<br><em>پیانو با توست.</em></h1><p>گام یا آکوردها رو بده. پیانو چرخه رو سرِ میزان تکرار می‌کنه و جا برای اجرای تو می‌ذاره.</p></section>
 <div class="room">
@@ -8,14 +8,14 @@
 <div class="desk"><p class="nowlabel">آکورد جاری</p><p class="chord" dir="ltr" id="current">Am9</p><p class="next">بعدی <b id="next" dir="ltr">Fmaj7</b></p><div id="beats" class="beats" aria-hidden="true"></div><div id="roll" class="roll" aria-hidden="true"></div></div>
 <div id="sequence" class="sequence" aria-label="توالی آکورد" dir="ltr"></div>
 <div class="transport"><button id="play" class="primary" type="button">پخش لوپ</button><button id="stop" type="button" disabled>توقف</button><label class="level" for="volume"><span>بلندی پیانو</span><input id="volume" type="range" min="0" max="100" value="72"></label></div>
-<p id="status" role="status">آمادهٔ اجرا</p></section>
+<p id="status" role="status">آمادهٔ اجرا</p><details id="compatible"><summary>صدا نمیاد؟ پخش سازگار با گوشی</summary><p class="hint">همین آکوردها و آرپژ با پخش‌گر خود گوشی تکرار می‌شوند. این حالت برای پخش صداست و نمایش ضرب را حرکت نمی‌دهد.</p><button id="render-loop" type="button">آماده‌کردن پخش‌گر گوشی</button><audio id="native-player" controls loop hidden aria-label="پخش سازگار لوپ پیانو"></audio></details></section>
 <section class="glass editor" aria-labelledby="editor-title"><h2 id="editor-title">آکوردها و ریتم</h2>
 <div class="controls"><label>نت پایه<select id="tonic" dir="ltr"><option>C</option><option>Db</option><option>D</option><option>Eb</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>Ab</option><option selected>A</option><option>Bb</option><option>B</option></select></label><label>گام<select id="mode"><option value="minor">مینور</option><option value="major">ماژور</option></select></label><label>رنگ آکورد<select id="progression"><option value="night">شبانه</option><option value="pop">پاپ</option><option value="jazz">جاز ملایم</option></select></label></div>
 <button id="preset" class="preset" type="button">چیدن آکورد از روی گام</button>
 <label for="chords">توالی آکورد خودت</label><textarea id="chords" dir="ltr" spellcheck="false" autocapitalize="off" rows="2" maxlength="360" aria-describedby="syntax error">Am9 | Fmaj7 | Cmaj7 | Gsus4</textarea>
 <p id="syntax" class="hint">هر آکورد یک میزان؛ برای دو میزان بنویس <code dir="ltr">Am9:2</code>. آکوردها را با <code>|</code> جدا کن.</p><p id="error" class="error" hidden></p>
 <div class="controls timing"><label>تمپو <span dir="ltr">BPM</span><input id="tempo" type="number" inputmode="numeric" value="84" min="40" max="200" step="1"></label><label>میزان<select id="meter" dir="ltr"><option>4/4</option><option>3/4</option><option>6/8</option></select></label><label>آرپژ<select id="pattern"><option value="wave">موج نرم</option><option value="cinematic">سینمایی</option><option value="woven">بافت پُر</option></select></label></div>
-<div class="switches"><label><input type="checkbox" id="count" checked> یک میزان پیش‌شمار</label><label><input type="checkbox" id="click"> مترونوم حین اجرا</label></div>
+<div class="switches"><label><input type="checkbox" id="count"> یک میزان پیش‌شمار</label><label><input type="checkbox" id="click"> مترونوم حین اجرا</label></div>
 <p class="hint">میکروفن روشن نمی‌شود و اجرای تو ضبط نمی‌شود. برای تغییر آکورد، الگو یا تمپو اول توقف بزن. در ۶/۸، تمپو بر پایهٔ سیاه نقطه‌دار است.</p></section>
 </div></main>
 <footer class="wrap foot"><p>صدای این نسخه: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano">Salamander Grand Piano · Alexander Holm</a>، <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>؛ نمونه‌ها برای مرورگر کوتاه و فشرده شده‌اند. این صدا Noire نیست.</p></footer></body></html>
