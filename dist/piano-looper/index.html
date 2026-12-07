@@ -1,4 +1,4 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#140e11"><meta name="description" content="هم‌نواز؛ گرند پیانوی آوای هزاردستان برای تمرین ساز روی چرخهٔ آکورد."><title>هم‌نواز | گرند پیانوی هزاردستان</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="./loop.css?v=6"><script src="./loop.js?v=7" type="module"></script></head>
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#140e11"><meta name="description" content="هم‌نواز؛ گرند پیانوی آوای هزاردستان برای تمرین ساز روی چرخهٔ آکورد."><title>هم‌نواز | گرند پیانوی هزاردستان</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="./loop.css?v=8"><script src="./loop.js?v=8" type="module"></script></head>
 <body>
 <a class="skip" href="#instrument">رفتن به ساز</a>
 <header class="top"><a href="/" class="academy">آوای هزاردستان</a><h1>هم‌نواز <small>CONCERT GRAND</small></h1></header>
@@ -70,21 +70,35 @@
   <div id="sequence" class="sequence" aria-label="توالی آکورد" dir="ltr"></div>
  </section>
  <section class="rack" aria-label="کنترل‌های ساز">
-  <div id="rack-tabs" class="rack-tabs" role="tablist" aria-label="پنل ساز"><button id="tab-chords" type="button" role="tab" aria-selected="true" aria-controls="pane-chords">آکورد</button><button id="tab-playing" type="button" role="tab" aria-selected="false" aria-controls="pane-playing" tabindex="-1">اجرا</button><button id="tab-tone" type="button" role="tab" aria-selected="false" aria-controls="pane-tone" tabindex="-1">صدا</button></div>
+  <div id="rack-tabs" class="rack-tabs" role="tablist" aria-label="پنل ساز"><button id="tab-chords" type="button" role="tab" aria-selected="true" aria-controls="pane-chords">آکورد</button><button id="tab-score" type="button" role="tab" aria-selected="false" aria-controls="pane-score" tabindex="-1">نت‌نویسی</button><button id="tab-playing" type="button" role="tab" aria-selected="false" aria-controls="pane-playing" tabindex="-1">اجرا</button><button id="tab-tone" type="button" role="tab" aria-selected="false" aria-controls="pane-tone" tabindex="-1">صدا</button></div>
   <div class="rack-content">
    <section id="pane-chords" class="rack-pane" role="tabpanel" aria-labelledby="tab-chords">
-    <div class="pane-head"><label for="chords">توالی آکورد</label><span><bdi>Am:2</bdi> = دو میزان</span></div>
-    <textarea id="chords" dir="ltr" spellcheck="false" autocapitalize="off" rows="2" maxlength="360" aria-describedby="error">Am9 | Fmaj7 | Cmaj7 | Gsus4</textarea><p id="error" class="error" hidden></p>
-    <fieldset id="chord-picker" class="builder"><legend>سازندهٔ توالی آکورد</legend>
-<div class="drafts" id="drafts" aria-label="انتخاب آکورد برای ویرایش"></div>
+    <div class="arrange-head"><div><h2>تایم‌لاین آکورد</h2><p>از میزان ۰۱، چپ به راست</p></div><button id="chord-undo" type="button" class="edit-icon" disabled>برگردان</button></div>
+    <fieldset id="chord-picker" class="builder arrangement"><legend class="sr-only">ویرایش آکوردها</legend>
+    <div class="clip-track" id="drafts" dir="ltr" aria-label="تایم‌لاین آکوردها"></div>
+    <div class="arrange-tools"><span>دستگیرهٔ بلوک را بکش</span><span id="arrange-trash" class="arrange-trash">برای حذف اینجا رها کن</span></div>
+    <details class="detail chord-form"><summary>افزودن یا ویرایش آکورد</summary>
 <div class="picker-grid">
 <label>نت<select id="pick-root" dir="ltr"><option>C</option><option>C#</option><option>Db</option><option>D</option><option>D#</option><option>Eb</option><option>E</option><option>F</option><option>F#</option><option>Gb</option><option>G</option><option>G#</option><option>Ab</option><option>A</option><option>A#</option><option>Bb</option><option>B</option></select></label>
 <label>نوع<select id="pick-quality" dir="ltr"><option value="">Major</option><option value="m">Minor</option><option value="maj7">maj7</option><option value="m7">m7</option><option value="7">7</option><option value="maj9">maj9</option><option value="m9">m9</option><option value="9">9</option><option value="sus2">sus2</option><option value="sus4">sus4</option><option value="add9">add9</option><option value="madd9">m add9</option><option value="6">6</option><option value="m6">m6</option><option value="dim">dim</option><option value="dim7">dim7</option><option value="m7b5">m7♭5</option><option value="aug">aug</option><option value="5">5</option></select></label>
 <label>طول<select id="pick-bars"><option value="1">1 میزان</option><option value="2">2 میزان</option><option value="3">3 میزان</option><option value="4">4 میزان</option><option value="5">5 میزان</option><option value="6">6 میزان</option><option value="7">7 میزان</option><option value="8">8 میزان</option></select></label></div>
 <div class="builder-actions"><button id="pick-add" type="button">افزودن آکورد</button><button id="pick-replace" type="button" disabled>جایگزینی</button><button id="pick-delete" type="button" disabled>حذف آکورد</button></div>
-<p class="hint" id="builder-help" aria-live="polite">برای ویرایش یا حذف، اول روی یکی از آکوردها بزن.</p></fieldset>
+</details><p class="hint" id="builder-help" aria-live="polite"></p></fieldset><p id="error" class="error" hidden></p><details id="chord-text-details" class="detail compact"><summary>ورود متنی آکورد</summary><label class="sr-only" for="chords">توالی متنی آکوردها</label><textarea id="chords" dir="ltr" spellcheck="false" autocapitalize="off" rows="2" maxlength="360" aria-describedby="error">Am9 | Fmaj7 | Cmaj7 | Gsus4</textarea><p class="hint"><bdi>Am:2</bdi> = دو میزان</p></details>
     <details class="detail compact"><summary>آکورد از روی گام</summary><div class="controls"><label>نت پایه<select id="tonic" dir="ltr"><option>C</option><option>Db</option><option>D</option><option>Eb</option><option>E</option><option>F</option><option>F#</option><option>G</option><option>Ab</option><option selected>A</option><option>Bb</option><option>B</option></select></label><label>گام<select id="mode"><option value="minor">مینور</option><option value="major">ماژور</option></select></label><label>رنگ آکورد<select id="progression"><option value="night">شبانه</option><option value="pop">پاپ</option><option value="jazz">جاز ملایم</option></select></label></div>
 <button id="preset" class="preset" type="button">چیدن آکورد از روی گام</button></details>
+   </section>
+   <section id="pane-score" class="rack-pane" role="tabpanel" aria-labelledby="tab-score" hidden>
+    <div class="arrange-head"><div><h2>نت‌نویسی</h2><p>روی حامل بزن یا نت را انتخاب کن</p></div><button type="button" class="edit-icon" id="score-example">نمونه</button></div>
+    <div class="score-scroll" id="score-scroll" dir="ltr"><svg id="score" aria-label="حامل موسیقی" role="group"></svg></div>
+    <div class="note-pickers">
+      <label>نت<select id="note-letter"><option value="C">دو</option><option value="D">رِ</option><option value="E">می</option><option value="F">فا</option><option value="G">سل</option><option value="A">لا</option><option value="B">سی</option></select></label>
+      <label>علامت<select id="note-acc"><option value="">بکار</option><option value="#">♯ دیز</option><option value="b">♭ بمل</option></select></label>
+      <label>اکتاو<select id="note-oct"><option>3</option><option selected>4</option><option>5</option></select></label>
+      <label>کشش<select id="note-dur"><option value="q">سیاه</option><option value="e">چنگ</option><option value="s">دولاچنگ</option><option value="h">سفید</option><option value="d">سیاه نقطه‌دار</option><option value="w">گرد</option></select></label>
+    </div>
+    <div class="note-actions"><button type="button" id="note-add" class="accent-action">+ نت</button><button type="button" id="note-rest">+ سکوت</button><button type="button" id="note-edit" disabled>ویرایش</button><button type="button" id="note-delete" disabled>حذف</button></div>
+    <p id="note-result" class="hint" role="status"></p>
+    <details id="score-details" class="detail"><summary>ورود متنی نت‌ها</summary><label for="score-text" class="sr-only">نت‌ها</label><textarea id="score-text" dir="ltr" spellcheck="false" autocapitalize="off" rows="2" maxlength="580" placeholder="C4:q D4:e E4:e R:q"></textarea><p class="hint"><bdi>C4:q</bdi> = دوی اکتاو ۴، سیاه. <bdi>R:q</bdi> = سکوت سیاه.</p><button id="score-apply" type="button" class="edit-icon">اعمال متن</button></details>
    </section>
    <section id="pane-playing" class="rack-pane" role="tabpanel" aria-labelledby="tab-playing" hidden>
     <label class="wide-label">آرپژ <select id="pattern"><option value="wave">موج نرم</option><option value="rise">صعودی</option><option value="fall">نزولی</option><option value="alberti">کلاسیک آلبرتی</option><option value="octave">اکتاو شکسته</option><option value="cinematic">سینمایی</option><option value="woven">بافت پُر</option><option value="nocturne">شبانهٔ نوکتورن</option><option value="harp">آبشاری هارپ</option><option value="ballad">بالادِ آکوردی</option><option value="question">پرسش و پاسخ</option><option value="interleave">دست‌به‌دست</option><optgroup label="تنظیم ایرانی"><option value="iran-ballad">بالاد نوستالژیک</option><option value="iran-dambuli">شش‌وهشت پاپ</option><option value="iran-dance">شش‌وهشت شاد</option><option value="iran-open">سینماییِ باز</option><option value="iran-answer">جواب آواز</option><option value="iran-roll">آبشار پاپ</option></optgroup></select></label>
@@ -110,7 +124,7 @@
    <button id="play" class="play" type="button" aria-label="پخش لوپ"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M7 4.6c0-.8.9-1.3 1.6-.9l12.2 7.5a.95.95 0 0 1 0 1.6L8.6 20.3c-.7.4-1.6-.1-1.6-.9V4.6Z"/></svg><span>پخش</span></button>
    <button id="stop" class="stop" type="button" aria-label="توقف" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span>توقف</span></button>
  </div>
- <div class="dock-info"><p id="status" role="status">آمادهٔ اجرا</p><button type="button" id="open-fallback" hidden>پخش سازگار</button></div>
+ <div class="dock-info"><span id="play-source" class="source-chip">آکورد</span><p id="status" role="status">آمادهٔ اجرا</p><button type="button" id="open-fallback" hidden>پخش سازگار</button></div>
  <div class="dock-clock" dir="ltr"><span id="bpm-read">84 BPM</span><span id="meter-read">4/4</span></div>
 </div></div>
 </body></html>

@@ -1,3 +1,5 @@
+import {makeArranger,relocated} from './arranger.mjs?v=8';
+import {setupNotation} from './notation.mjs?v=8';
 import {parse,preset,expand,meterSpec} from './music.mjs?v=4';
 import {phrasePosition,perform,sameHarmony} from './phrase.mjs?v=5';
 const $=id=>document.getElementById(id);
@@ -17,7 +19,7 @@ const refs=Array.from({length:14},(_,i)=>36+i*3);
 const slice=4.25;
 let context, master, session, ticket=0, loading=false;
 const bankCache=new Map();
-let timeline=[];
+let timeline=[],activeSource='chords',notation;
 const message=t=>{status.textContent=t};
 const setVolume=()=>{if(master&&context)master.gain.setTargetAtTime(Number(volume.value)/100*.77,context.currentTime,.025)};
 volume.addEventListener('input',setVolume);
@@ -51,6 +53,7 @@ function preview(){
  const p=pieces();
  beatSetup(meterSpec(meter.value).pulses);
  draftList(p||[]);
+ if(activeSource==='notes'){notationPreview();return;}
  if(p){showList(p);paint({label:p[0].label,next:(p[0].bars>1?p[0]:p[1]||p[0]).label},-1)}else{list.replaceChildren();paint(null,-1)}
 }
 make.addEventListener('click',()=>{picked=-1;chords.value=preset(tonic.value,mode.value,progression.value);preview()});
@@ -62,7 +65,7 @@ function setUI(){
  play.disabled=locked||rendering||nativeOn;stop.disabled=!locked&&!nativeOn;renderButton.disabled=rendering;
  for(const el of adjust)el.disabled=rendering;
  if(rendering)for(const el of config)el.disabled=true;
- picker.disabled=locked||rendering;
+ picker.disabled=locked||rendering;undoState();notation?.lock(locked||rendering);
  stage.classList.toggle('is-playing',Boolean(session)||nativeOn);
 }
 function setPlaybackSession(){
@@ -173,7 +176,7 @@ function note(s,e,t){
  const layers=isStudio?
   [[s.bank.soft[nearest],(1-blend)*1.39],[s.bank.firm[nearest],blend*.88]]:
   [[s.bank.soft[nearest],1]];
- const pedal=s.pedal||0,dry=Math.max(.075,e.hold*s.unit*.82);
+ const pedal=s.pedal||0,dry=e.duration??Math.max(.075,e.hold*s.unit*.82);
  const available=layers[0][0].duration/speed-.065;
  const harmonyEnd=s.changeAt==null?Infinity:Math.max(.09,s.changeAt-t);
  const releaseAt=Math.max(.045,Math.min(available,harmonyEnd,dry+pedal*(.24+s.bar*.74)));
@@ -198,6 +201,40 @@ function tick(s,t,accent){
  source.connect(g);g.connect(s.bus);source.start(t);source.stop(t+.057);source.onended=()=>{source.disconnect();g.disconnect()};
 }
 const noteTime=(s,e)=>Math.min(s.bar-.008,e.step*s.unit+(e.offset||0));
+function notationPreview(){
+ const a=notation?.timeline().events||[];
+ paint(a.length?{label:a[0].label,next:a[1]?.label||a[0].label}:null,-1);
+}
+function fetchPlan(){
+ if(activeSource==='notes'){
+  const d=notation.timeline();
+  if(!d.events.some(x=>!x.rest)){openPane('score');message('حداقل یک نت روی حامل بگذار.');$('note-letter').focus();return null;}
+  return {rows:d.bars,score:d};
+ }
+ const p=pieces();
+ if(!p){openPane('chords');$('chord-text-details').open=true;chords.focus();return null;}
+ return {rows:expand(p),score:null};
+}
+function notesInBar(s,entry,at,now=-Infinity){
+ const scale=s.bar/s.score.ticksPerBar;const start=entry.index*s.score.ticksPerBar;
+ s.pedal=0;s.changeAt=undefined;
+ for(const e of entry.events){
+  const time=at+(e.at-start)*scale;
+  if(time<now-.024)continue;
+  if(!e.rest)note(s,{note:e.note,gain:.49,duration:e.ticks*scale},time);
+  if(s.lights&&!e.rest)s.lights.push({at:time,note:e.note});
+  if(s.scoreVisual)s.scoreVisual.push({at:time,until:time+e.ticks*scale,event:e});
+ }
+}
+function followScore(s,t){
+ if(!s.score)return;
+ while(s.scoreVisual.length&&s.scoreVisual[0].at<=t){s.shownNote=s.scoreVisual.shift();}
+ const e=s.shownNote?.event, mark=e&&t<s.shownNote.until?e.i:-1;
+ if(mark!==s.noteMarker){
+  s.noteMarker=mark;notation.active(mark);
+  if(e&&mark>=0){current.textContent=e.label;next.textContent=s.score.events[(e.i+1)%s.score.events.length]?.label||'—';}
+ }
+}
 function schedule(s){
  if(s!==session)return;
  const now=context.currentTime;
@@ -205,11 +242,13 @@ function schedule(s){
  if(s.at<now-.055){const jump=Math.max(1,Math.floor((now-s.at)/s.bar)+1);s.counter+=jump;s.at+=jump*s.bar}
  while(s.at<now+.14){
   const index=s.counter-Number(s.pre);
-  const phr=index<0?null:phrasePosition(timeline,index,human.checked);
-  const row=phr?.row;
+  const rowFromScore=s.score&&index>=0?timeline[index%timeline.length]:null;
+  const phr=index<0||s.score?null:phrasePosition(timeline,index,human.checked);
+  const row=rowFromScore||phr?.row;
   const upcoming=phr?.next||timeline[0];
   const at=s.at;
-  if(row){
+  if(rowFromScore){notesInBar(s,rowFromScore,at,now);}
+  else if(row){
    s.pedal=pedalAmount();s.changeAt=!sameHarmony(row,upcoming)?at+s.bar:undefined;
    for(const e of perform(phr,s,pattern.value,index,rhythm.value,human.checked)){
    const time=at+noteTime(s,e);
@@ -220,7 +259,7 @@ function schedule(s){
    const time=at+p*s.pulse;
    if(time>=now-.024)tick(s,Math.max(now+.002,time),p===0||(s.pulses===6&&p===3));
   }
-  s.visual.push({at,row:row?{...row,next:upcoming.label,phr}:{label:'• • •',next:upcoming.label}});
+  s.visual.push({at,row:s.score?null:row?{...row,next:upcoming.label,phr}:{label:'• • •',next:upcoming.label}});
   s.at+=s.bar;s.counter++;
  }
 }
@@ -232,10 +271,13 @@ function draw(s){
  const v=s.visual[0];
  if(v&&t>=v.at){
   const i=Math.min(s.pulses-1,Math.floor((t-v.at)/s.pulse));
-  if(i!==s.lastBeat||v.at!==s.lastAt){paint(v.row,i,(t-v.at)/s.bar);s.lastBeat=i;s.lastAt=v.at;}
+  if(i!==s.lastBeat||v.at!==s.lastAt){
+   if(s.score){for(let j=0;j<beats.children.length;j++)beats.children[j].classList.toggle('active',j===i);if(!s.reduced)roll.style.setProperty('--progress',String((t-v.at)/s.bar));}
+   else paint(v.row,i,(t-v.at)/s.bar);
+   s.lastBeat=i;s.lastAt=v.at;}
   else if(!s.reduced)roll.style.setProperty('--progress',String(Math.min(1,(t-v.at)/s.bar)));
  }
- s.frame=requestAnimationFrame(()=>draw(s));
+ followScore(s,t);s.frame=requestAnimationFrame(()=>draw(s));
 }
 function halt(show=true){
  ticket++;loading=false;
@@ -244,7 +286,7 @@ function halt(show=true){
   const t=context.currentTime;s.bus.gain.cancelScheduledValues(t);s.bus.gain.setTargetAtTime(.0001,t,.013);
   setTimeout(()=>{s.bus.disconnect();s.room?.disconnect();},100);
  }
- lightsOff();setUI();preview();if(show)message('لوپ متوقف شد');
+ lightsOff();notation?.active(-1);setUI();preview();if(show)message('لوپ متوقف شد');
 }
 // A browser-native file player offers a second output route for phones / in-app browsers.
 const compatible=$('compatible'), renderButton=$('render-loop'), player=$('native-player');
@@ -280,25 +322,26 @@ renderButton.addEventListener('click',async()=>{
  if(rendering)return;
  if(session||loading)halt(false);
  clearPlayer();setPlaybackSession();
- const p=pieces(),bpm=Number(tempo.value), Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
- if(!p){openPane('chords');chords.focus();return}if(!Number.isInteger(bpm)||bpm<40||bpm>200){message('تمپو باید عددی بین ۴۰ و ۲۰۰ باشد.');openPane('playing');tempo.focus();return}
- const rows=expand(p), spec=meterSpec(meter.value), pulse=60/bpm*spec.pulseFactor, bar=pulse*spec.pulses;
- const span=human.checked&&rows.length===1?2:rows.length;
+ const plan=fetchPlan(),bpm=Number(tempo.value), Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ if(!plan)return;if(!Number.isInteger(bpm)||bpm<40||bpm>200){message('تمپو باید عددی بین ۴۰ و ۲۰۰ باشد.');openPane('playing');tempo.focus();return}
+ const rows=plan.rows, spec=meterSpec(meter.value), pulse=60/bpm*spec.pulseFactor, bar=pulse*spec.pulses;
+ const span=(!plan.score&&human.checked&&rows.length===1)?2:rows.length;
  const seconds=span*bar;
  if(seconds>60){message('پخش سازگار از لوپ تا ۶۰ ثانیه پشتیبانی می‌کند. توالی را کوتاه‌تر کن.');return}
  if(!Offline){message('این مرورگر پخش سازگار را پشتیبانی نمی‌کند. در Safari بازش کن.');return}
- rendering=true;setUI();message('در حال آماده‌کردن همین آکوردها برای پخش‌گر گوشی…');
+ rendering=true;setUI();message('در حال آماده‌کردن پخش‌گر گوشی…');
  try{
   const hz=32000,offline=new Offline(2,Math.ceil(seconds*hz),hz);
   const [values]=await Promise.all([loadSamples(offline),loadKeyNoise(offline)]);
   const bus=offline.createGain(),limiter=offline.createDynamicsCompressor();
   limiter.threshold.value=-14;limiter.ratio.value=3;bus.gain.value=Number(volume.value)/100*.77;
   pianoRoom(offline,bus,limiter);limiter.connect(offline.destination);
-  const s={ctx:offline,bank:values,bus,unit:pulse/spec.sub,pedal:pedalAmount(),bar};
+  const s={ctx:offline,bank:values,bus,unit:pulse/spec.sub,pedal:pedalAmount(),bar,score:plan.score};
   for(let i=0;i<span;i++){
-   const phr=phrasePosition(rows,i,human.checked);
+   if(plan.score)notesInBar(s,rows[i],i*bar);
+   else{const phr=phrasePosition(rows,i,human.checked);
    s.changeAt=!sameHarmony(phr.row,phr.next)?(i+1)*bar:undefined;
-   for(const e of perform(phr,spec,pattern.value,i,rhythm.value,human.checked))note(s,e,i*bar+noteTime(s,e));
+   for(const e of perform(phr,spec,pattern.value,i,rhythm.value,human.checked))note(s,e,i*bar+noteTime(s,e));}
    if(click.checked)for(let j=0;j<spec.pulses;j++)tick(s,i*bar+j*pulse,j===0||(spec.pulses===6&&j===3));
   }
   objectURL=URL.createObjectURL(encodeWave(await offline.startRendering()));
@@ -308,21 +351,21 @@ renderButton.addEventListener('click',async()=>{
  finally{rendering=false;setUI();}
 });
 
-stop.addEventListener('click',()=>{if(!player.paused){player.pause();try{player.currentTime=0;}catch{}}halt();});
+stop.addEventListener('click',()=>{if(!player.paused){player.pause();try{player.currentTime=0;}catch{}}halt();const visible=document.querySelector('#rack-tabs [aria-selected=true]');if(visible?.id==='tab-score'||visible?.id==='tab-chords')openPane(visible.id.slice(4));});
 play.addEventListener('click',async()=>{
  if(loading||session||rendering)return;
  player.pause();
  openFallback.hidden=true;
- const parsed=pieces();if(!parsed){openPane('chords');chords.focus();return}
+ const plan=fetchPlan();if(!plan)return;
  const bpm=Number(tempo.value);
  if(!Number.isInteger(bpm)||bpm<40||bpm>200){message('تمپو باید عددی بین ۴۰ و ۲۰۰ باشد.');openPane('playing');tempo.focus();return}
  const token=++ticket;loading=true;setUI();message('در حال آماده‌کردن پیانو…');
  try{
   const samples=await bank();if(token!==ticket)return;
   const spec=meterSpec(meter.value),pulse=60/bpm*spec.pulseFactor;
-  timeline=expand(parsed);loading=false;
+  timeline=plan.rows;loading=false;
   const bus=context.createGain();const room=pianoRoom(context,bus,master);
-  const s={...spec,bank:samples,pre:count.checked,withClick:click.checked,pulse,unit:pulse/spec.sub,bar:pulse*spec.pulses,counter:0,at:context.currentTime+.095,bus,room,visual:[],lights:[],reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
+  const s={...spec,bank:samples,score:plan.score,scoreVisual:[],pre:count.checked,withClick:click.checked,pulse,unit:pulse/spec.sub,bar:pulse*spec.pulses,counter:0,at:context.currentTime+.095,bus,room,visual:[],lights:[],reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
   session=s;setUI();message('لوپ در حال پخش است.');schedule(s);
   s.timer=setInterval(()=>schedule(s),30);draw(s);
  }catch(e){
@@ -349,29 +392,48 @@ pattern.addEventListener('change',()=>{
  else{styleNote.textContent='از میزان بعد؛ میزان و تمپو ثابت می‌مانند.';styleNote.hidden=false;}
  clearPlayer();
 });
+const undo=$('chord-undo'), undoStack=[];
+const serialize=a=>a.map(x=>x.label+(x.bars>1?':'+x.bars:''));
+function readClips(){return chords.value.trim()?serialize(parse(chords.value)):[];}
+function undoState(){undo.disabled=!undoStack.length||Boolean(session)||loading||rendering;}
+function applyClips(items,selection,text,focusGrip=false){
+ undoStack.push(chords.value);if(undoStack.length>20)undoStack.shift();
+ picked=selection;chords.value=items.join(' | ');clearPlayer();preview();
+ builderHelp.textContent=text;undoState();
+ if(focusGrip)drafts.children[picked]?.querySelector('.drag-grip')?.focus();
+}
+function moveClip(from,before,focusGrip=false){
+ if(picker.disabled)return;
+ const current=readClips(),moved=relocated(current,from,before);
+ if(moved===current||before===from||before===from+1)return;
+ applyClips(moved,before>from?before-1:before,'آکورد جابه‌جا شد.',focusGrip);
+}
+function removeClip(i){
+ if(picker.disabled)return;
+ const current=readClips();if(i<0||i>=current.length)return;
+ current.splice(i,1);applyClips(current,-1,'آکورد حذف شد.');
+}
+const arranger=makeArranger({rack:drafts,trash:$('arrange-trash'),move:moveClip,remove:removeClip,select(i,c){
+ picked=i;
+ const raw=/^([A-G][#b]?)([^/]*)/i.exec(c.label);
+ if(raw){
+  pickRoot.value=raw[1][0].toUpperCase()+raw[1].slice(1);
+  const q=raw[2].replace(/^M(?=[679]|$)/,'maj');
+  if([...pickQuality.options].some(o=>o.value===q))pickQuality.value=q;
+ }
+ pickBars.value=String(c.bars);
+ builderHelp.textContent='در حال ویرایش: '+c.label;
+ replaceChord.disabled=false;deleteChord.disabled=false;
+ picker.querySelector('.chord-form').open=true;
+}});
 function draftList(parts){
  if(picked>=parts.length)picked=-1;
- drafts.replaceChildren(...parts.map((c,i)=>{
-  const btn=document.createElement('button');
-  btn.type='button';btn.dir='ltr';btn.textContent=c.label+(c.bars>1?' ×'+c.bars:'');
-  btn.setAttribute('aria-pressed',String(picked===i));btn.setAttribute('aria-label','ویرایش آکورد '+(i+1)+': '+c.label);
-  btn.addEventListener('click',()=>{
-   picked=i;
-   const raw=/^([A-G][#b]?)([^/]*)/.exec(c.label);
-   if(raw){
-    pickRoot.value=raw[1];if(!pickRoot.value)pickRoot.value=raw[1].toUpperCase();
-    const q=raw[2].replace(/^M(?=[679]|$)/,'maj');
-    if([...pickQuality.options].some(o=>o.value===q))pickQuality.value=q;
-   }
-   pickBars.value=String(c.bars);
-   builderHelp.textContent='آکورد انتخاب‌شده: '+c.label;
-   [...drafts.children].forEach((button,k)=>button.setAttribute('aria-pressed',String(k===i)));
-   replaceChord.disabled=false;deleteChord.disabled=false;
-  });
-  return btn;
- }));
- replaceChord.disabled=picked<0;deleteChord.disabled=picked<0;
+ arranger.render(parts,picked);replaceChord.disabled=picked<0;deleteChord.disabled=picked<0;
 }
+undo.addEventListener('click',()=>{
+ if(undo.disabled)return;
+ chords.value=undoStack.pop();picked=-1;clearPlayer();preview();undoState();builderHelp.textContent='آخرین تغییر برگردانده شد.';
+});
 function builderChange(op){
  let a=[];
  try{if(chords.value.trim())a=parse(chords.value).map(x=>x.label+(x.bars>1?':'+x.bars:''));}catch{builderHelp.textContent='اول متن آکورد را درست کن یا پاکش کن.';chords.focus();return}
@@ -383,9 +445,7 @@ function builderChange(op){
   if(op==='replace')a[picked]=v;
   else{a.splice(picked,1);picked=-1;}
  }else return;
- chords.value=a.join(' | ');
- clearPlayer();preview();
- builderHelp.textContent=op==='add'?'اضافه شد: '+v:op==='replace'?'جایگزین شد: '+v:'آکورد حذف شد.';
+ applyClips(a,picked,op==='add'?'اضافه شد: '+v:op==='replace'?'جایگزین شد: '+v:'آکورد حذف شد.');
 }
 addChord.addEventListener('click',()=>builderChange('add'));
 replaceChord.addEventListener('click',()=>builderChange('replace'));
@@ -394,11 +454,16 @@ deleteChord.addEventListener('click',()=>builderChange('delete'));
 const stage=$('stage'),bpmRead=$('bpm-read'),meterRead=$('meter-read'),openFallback=$('open-fallback');
 const tabs=[...document.querySelectorAll('#rack-tabs [role=tab]')];
 function openPane(id,focus=false){
+ if((id==='score'||id==='chords')&&!loading&&!session&&!rendering&&player.paused){
+  const m=id==='score'?'notes':'chords';
+  if(m!==activeSource){activeSource=m;clearPlayer();document.body.dataset.source=m;$('play-source').textContent=m==='notes'?'نت‌نویسی':'آکورد';document.querySelector('.monitor-read span').textContent=m==='notes'?'نت جاری':'آکورد جاری';preview();message('آمادهٔ اجرا');}
+ }
  for(const tab of tabs){
   const on=tab.id==='tab-'+id;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;
   $(tab.getAttribute('aria-controls')).hidden=!on;
   if(on&&focus)tab.focus();
  }
+ if(id==='score')notation?.tab();
 }
 tabs.forEach((tab,index)=>{
  tab.addEventListener('click',()=>openPane(tab.id.slice(4)));
@@ -458,5 +523,6 @@ document.addEventListener('keydown',e=>{
  else if(!rendering&&player.paused){e.preventDefault();play.click();}
 });
 
+notation=setupNotation({meter,onChange:()=>{clearPlayer();if(activeSource==='notes'&&notation)notationPreview();}});
 readClock();
 preview();
