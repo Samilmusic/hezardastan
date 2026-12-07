@@ -5,3 +5,7 @@
 #compatible{border-top:1px solid var(--line);margin-top:9px;padding-top:5px}
 #compatible summary{display:list-item;cursor:pointer;color:var(--gold);min-height:44px;padding-block:8px}
 #compatible audio{display:block;width:100%;height:46px;margin-top:9px}
+
+.arrange{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-block:10px 4px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#3b2523}
+.arrange select,.arrange input{display:block;width:100%;min-height:44px;margin-top:3px}.pedal-name{display:flex;gap:5px;justify-content:space-between}.pedal-name output{color:var(--gold);font-weight:800;white-space:nowrap}.timing select{min-width:0}
+@media(max-width:390px){.arrange{gap:8px;padding:8px}.timing label{min-width:0}.timing select{padding-inline:4px}}

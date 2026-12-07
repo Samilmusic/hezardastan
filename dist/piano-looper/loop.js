@@ -1,9 +1,14 @@
-import {parse,preset,expand,meterSpec,arrangement} from './music.mjs?v=1';
+import {parse,preset,expand,meterSpec,arrangement} from './music.mjs?v=3';
 const $=id=>document.getElementById(id);
 const [tonic,mode,progression,make,chords,tempo,meter,pattern,count,click,play,stop,volume,status,error,current,next,beats,roll,list]=['tonic','mode','progression','preset','chords','tempo','meter','pattern','count','click','play','stop','volume','status','error','current','next','beats','roll','sequence'].map($);
-const config=[tonic,mode,progression,make,chords,tempo,meter,pattern,count,click];
+const rhythm=$('rhythm'),sustain=$('sustain'),sustainValue=$('sustain-value');
+const adjust=[rhythm,pattern,sustain];
+const config=[tonic,mode,progression,make,chords,tempo,meter,count,click];
+const pedalAmount=()=>Number(sustain.value)/100;
+const updatePedal=()=>{sustainValue.value=Number(sustain.value).toLocaleString('fa-IR')+'٪';};
+sustain.addEventListener('input',updatePedal);
 const refs=Array.from({length:14},(_,i)=>36+i*3);
-const slice=2;
+const slice=4.25;
 let context, buffers, master, session, ticket=0, loading=false;
 let soundPromise=null, timeline=[];
 const message=t=>{status.textContent=t};
@@ -44,6 +49,7 @@ function setUI(){
  const locked=loading||Boolean(session);
  for(const el of config)el.disabled=locked;
  play.disabled=locked||rendering;stop.disabled=!locked;renderButton.disabled=rendering;
+ for(const el of adjust)el.disabled=rendering;
  if(rendering)for(const el of config)el.disabled=true;
 }
 function setPlaybackSession(){
@@ -53,7 +59,7 @@ async function loadSamples(decoder){
  if(buffers)return buffers;
  if(!soundPromise)soundPromise=(async()=>{
   const signal=typeof AbortSignal.timeout==='function'?AbortSignal.timeout(15000):undefined;
-  const response=await fetch(new URL('./salamander-v1.mp3',import.meta.url),{signal});
+  const response=await fetch(new URL('./salamander-pedal-v3.mp3',import.meta.url),{signal});
   if(!response.ok)throw Error('piano bank unavailable');
   const decoded=await decoder.decodeAudioData(await response.arrayBuffer());
   const frames=Math.round(slice*decoded.sampleRate);
@@ -94,12 +100,20 @@ function note(s,e,t){
  const source=ctx.createBufferSource(), gain=ctx.createGain(), filter=ctx.createBiquadFilter();
  source.buffer=(s.bank||buffers)[nearest];
  source.playbackRate.value=2**((e.note-refs[nearest])/12);
- filter.type='lowpass';filter.frequency.value=2700+e.gain*5500;
+ filter.type='lowpass';filter.frequency.value=3200+e.gain*6500;
  source.connect(filter);filter.connect(gain);gain.connect(s.bus);
  gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(e.gain,t+.005);
- const end=Math.min(source.buffer.duration/source.playbackRate.value-.025,Math.max(.18,e.hold*s.unit+.37));
- gain.gain.setTargetAtTime(.0001,t+Math.max(.07,end-.18),.055);
- source.start(t);source.stop(t+end);source.onended=()=>{source.disconnect();gain.disconnect();filter.disconnect()};
+ const pedal=s.pedal||0;
+ const dry=Math.max(.075,e.hold*s.unit*.82);
+ const available=source.buffer.duration/source.playbackRate.value-.065;
+ // Longer recorded tails, not a looped oscillator. Repedal at a new harmony.
+ const harmonyEnd=s.changeAt==null?Infinity:Math.max(.09,s.changeAt-t);
+ const releaseAt=Math.max(.045,Math.min(available,harmonyEnd,dry+pedal*(.24+s.bar*.74)));
+ const release=.028+pedal*.065;
+ gain.gain.setTargetAtTime(.0001,t+releaseAt,release);
+ const end=Math.min(source.buffer.duration/source.playbackRate.value,releaseAt+release*5);
+ source.start(t);source.stop(t+end);
+ source.onended=()=>{source.disconnect();gain.disconnect();filter.disconnect()};
 }
 function tick(s,t,accent){
  const ctx=s.ctx||context;
@@ -112,14 +126,17 @@ function schedule(s){
  const now=context.currentTime;
  // Drop missed time rather than firing a burst of old notes after a suspended tab.
  if(s.at<now-.055){const jump=Math.max(1,Math.floor((now-s.at)/s.bar)+1);s.counter+=jump;s.at+=jump*s.bar}
- while(s.at<now+s.bar+.12){
+ while(s.at<now+.14){
   const index=s.counter-Number(s.pre);
   const row=index<0?null:timeline[index%timeline.length];
   const upcoming=timeline[Math.max(0,index+1)%timeline.length];
   const at=s.at;
-  if(row)for(const e of arrangement(row,s.pulses,s.sub,s.style,index)){
+  if(row){
+   s.pedal=pedalAmount();s.changeAt=row.label!==upcoming.label?at+s.bar:undefined;
+   for(const e of arrangement(row,s,pattern.value,index,rhythm.value)){
    const time=at+e.step*s.unit+(e.offset||0);
    if(time>=now-.024)note(s,e,Math.max(now+.002,time));
+   }
   }
   for(let p=0;p<s.pulses;p++)if(!row||s.withClick){
    const time=at+p*s.pulse;
@@ -158,7 +175,7 @@ function clearPlayer(){
  player.pause();player.removeAttribute('src');player.load();player.hidden=true;
  URL.revokeObjectURL(objectURL);objectURL='';
 }
-for(const el of [...config,volume]){el.addEventListener('input',clearPlayer);el.addEventListener('change',clearPlayer)}
+for(const el of [...config,...adjust,volume]){el.addEventListener('input',clearPlayer);el.addEventListener('change',clearPlayer)}
 make.addEventListener('click',clearPlayer);
 player.addEventListener('play',()=>{setPlaybackSession();if(session||loading)halt(false);message('پخش سازگار در حال اجراست.');});
 player.addEventListener('pause',()=>{if(objectURL&&!rendering&&!session&&!loading)message('پخش سازگار مکث شد.');});
@@ -197,9 +214,10 @@ renderButton.addEventListener('click',async()=>{
   const bus=offline.createGain(),limiter=offline.createDynamicsCompressor();
   limiter.threshold.value=-14;limiter.ratio.value=3;bus.gain.value=Number(volume.value)/100*.77;
   bus.connect(limiter);limiter.connect(offline.destination);
-  const s={ctx:offline,bank:values,bus,unit:pulse/spec.sub};
+  const s={ctx:offline,bank:values,bus,unit:pulse/spec.sub,pedal:pedalAmount(),bar};
   for(let i=0;i<rows.length;i++){
-   for(const e of arrangement(rows[i],spec.pulses,spec.sub,pattern.value,i))note(s,e,i*bar+e.step*s.unit+(e.offset||0));
+   s.changeAt=rows[i].label!==rows[(i+1)%rows.length].label?(i+1)*bar:undefined;
+   for(const e of arrangement(rows[i],spec,pattern.value,i,rhythm.value))note(s,e,i*bar+e.step*s.unit+(e.offset||0));
    if(click.checked)for(let j=0;j<spec.pulses;j++)tick(s,i*bar+j*pulse,j===0||(spec.pulses===6&&j===3));
   }
   objectURL=URL.createObjectURL(encodeWave(await offline.startRendering()));
@@ -222,7 +240,7 @@ play.addEventListener('click',async()=>{
   const spec=meterSpec(meter.value),pulse=60/bpm*spec.pulseFactor;
   timeline=expand(parsed);loading=false;
   const bus=context.createGain();bus.connect(master);
-  const s={...spec,pre:count.checked,withClick:click.checked,style:pattern.value,pulse,unit:pulse/spec.sub,bar:pulse*spec.pulses,counter:0,at:context.currentTime+.095,bus,visual:[],reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
+  const s={...spec,pre:count.checked,withClick:click.checked,pulse,unit:pulse/spec.sub,bar:pulse*spec.pulses,counter:0,at:context.currentTime+.095,bus,visual:[],reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
   session=s;setUI();message('لوپ در حال پخش است.');schedule(s);
   s.timer=setInterval(()=>schedule(s),30);draw(s);
  }catch(e){

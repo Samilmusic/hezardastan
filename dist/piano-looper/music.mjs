@@ -24,28 +24,66 @@ const sets={
 export function preset(key,mode,color){return sets[mode][color].map(([n,s])=>names[(pitch(key)+n)%12]+s).join(' | ');}
 export function expand(chords){return chords.flatMap((c,index)=>Array.from({length:c.bars},()=>({...c,index})));}
 export function meterSpec(m){return m==='6/8'?{pulses:6,sub:1,pulseFactor:1/3}:m==='3/4'?{pulses:3,sub:2,pulseFactor:1}:{pulses:4,sub:2,pulseFactor:1};}
-export function arrangement(chord,pulses,sub,style,bar){
- const max=pulses*sub, h=chord.high, n=h.length;
- const result=[{step:0,note:chord.bass,gain:.62,hold:1.7}];
- if(style==='wave'){
-  for(let k=0;k<max;k++){
-   const i=k%(2*n-2),j=i<n?i:2*n-2-i;
-   result.push({step:k,note:h[j],gain:k%sub===0?.48:.35,hold:1.23,offset:k===0?.012:0});
-  }
- }else if(style==='cinematic'){
-  for(let k=0;k<max;k++){
-   if(k===max-2)continue;
-   const j=(k+Math.floor(k/3))%n;
-   result.push({step:k,note:h[j]+(k===max-1&&h[j]<64?12:0),gain:k===0?.55:k%3===0?.47:.32,hold:1.65,offset:k===0?.018:0});
-   if(k===2&&h[n-1]-h[j]>=3)result.push({step:k,note:h[n-1],gain:.27,hold:1.45,offset:.032});
-  }
- }else{
-  for(let k=0;k<max;k++){
-   const j=k%2===0?(k/2)%n:(n-1-(k>>1)%n);
-   result.push({step:k,note:h[j],gain:k%2===0?.48:.34,hold:1.18,offset:k===0?.016:0});
-   if(k%3===1&&k<max-1)result.push({step:k+.5,note:h[(j+1)%n],gain:.24,hold:.66});
-  }
+const fractions={
+ quarter:[0], straight:[0,.5], sixteenth:[0,.25,.5,.75],
+ triplet:[0,1/3,2/3], swing:[0,2/3], dotted:[0,.75]
+};
+export function groove(spec,rhythm){
+ const group=spec.pulses===6?3:1, groups=spec.pulses/group, block=group*spec.sub;
+ if(rhythm==='sync'){
+  const cell=groups===4?[0,1.5,2,3.5]:groups===3?[0,.75,1.5,2.5]:[0,.65,1,1.65];
+  return cell.map(v=>v*block);
  }
- if(max>=6)result.push({step:Math.floor(max/2),note:chord.bass+(bar%2!==0?12:0),gain:.36,hold:1.4});
- return result;
+ const f=fractions[rhythm]||(group===3?fractions.triplet:fractions.straight);
+ return Array.from({length:groups},(_,j)=>f.map(v=>(j+v)*block)).flat();
+}
+export function arrangement(chord,spec,style,bar,rhythm='native'){
+ const {pulses,sub}=spec,max=pulses*sub,h=chord.high,n=h.length;
+ const grid=groove(spec,rhythm), mirrored=k=>{const j=k%(2*n-2);return j<n?j:2*n-2-j};
+ const result=[{step:0,note:chord.bass,gain:.59,hold:1.35}];
+ const push=(step,note,gain,hold,offset=0)=>result.push({step,note:Math.min(84,note),gain,hold,offset});
+ for(let i=0;i<grid.length;i++){
+  const step=grid[i],onBeat=Math.abs(step/sub-Math.round(step/sub))<.001;
+  let v;
+  let level=onBeat?.45:.34, hold=1.12;
+  if(style==='rise')v=h[i%n];
+  else if(style==='fall')v=h[n-1-i%n];
+  else if(style==='wave'){v=h[mirrored(i)];hold=1.38;}
+  else if(style==='alberti'){
+   const p=[0,n-1,Math.min(1,n-1),n-1];v=h[p[i%4]];hold=.76;
+  }else if(style==='octave'){
+   v=h[Math.floor(i/2)%n]+(i%2&&h[Math.floor(i/2)%n]<70?12:0);level=i%2?.32:.46;
+  }else if(style==='cinematic'){
+   if(grid.length>5&&i===grid.length-2)continue;
+   v=h[(i+Math.floor(i/3))%n];hold=1.5;
+   if(i===2&&h[n-1]-v>=3)push(step,h[n-1],.23,1.35,.029);
+  }else if(style==='woven'){
+   v=h[i%2===0?(i/2)%n:(n-1-(i>>1)%n)];
+   const gap=(grid[i+1]??max)-step;
+   if(i%3===1&&gap>=.58)push(step+gap*.5,h[(i+1)%n],.22,.48);
+  }else if(style==='nocturne'){
+   v=h[mirrored(i)];hold=1.65;
+   if(i%4===0)push(step,h[n-1],.32,1.5,.034);
+   if(i%4===3)level=.26;
+  }else if(style==='harp'){
+   v=h[i%n]+(i%Math.max(3,n)===Math.max(3,n)-1?12:0);hold=1.35;
+   if(i===0||i===grid.length-2)push(step,h[(i+1)%n],.23,1.1,.026);
+  }else if(style==='ballad'){
+   if(i%2===0){
+    for(let k=0;k<n;k++)push(step,h[k],.30-k*.014,1.75,k*.018);
+    continue;
+   }
+   v=h[n-1-i%n];hold=1.0;level=.28;
+  }else if(style==='question'){
+   const k=bar%2===0?i:grid.length-1-i;
+   v=h[mirrored(k)];if(i%3===2)level=.24;
+  }else {
+   v=h[i%n];if(i%2===1&&v>61)v-=12;
+   level=i%3===0?.46:.29;hold=.9;
+  }
+  // Keep the downbeat legible. Small hand offsets never move the rhythmic grid.
+  push(step,v,level,hold,i===0?.012:i%4===3?.008:0);
+ }
+ if(grid.length>=6&&style!=='ballad')push(max/2,chord.bass+(bar%2?12:0),.31,1.2);
+ return result.sort((a,b)=>a.step-b.step||((a.offset||0)-(b.offset||0)));
 }
