@@ -6,7 +6,8 @@ const rhythm=$('rhythm'),sustain=$('sustain'),sustainValue=$('sustain-value');
 const roomTone=$('room-tone'),keysNoise=$('keys-noise'),keysValue=$('keys-value');
 const human=$('human-phrase'),phraseLabel=$('phrase-label');
 const adjust=[rhythm,pattern,sustain,roomTone,keysNoise,human];
-const config=[tonic,mode,progression,make,chords,tempo,meter,count,click];
+const pianoBank=$('piano-bank');
+const config=[tonic,mode,progression,make,chords,tempo,meter,count,click,pianoBank];
 const pedalAmount=()=>Number(sustain.value)/100;
 const updatePedal=()=>{sustainValue.value=Number(sustain.value).toLocaleString('fa-IR')+'٪';};
 sustain.addEventListener('input',updatePedal);
@@ -14,8 +15,9 @@ keysNoise.addEventListener('input',()=>{keysValue.value=Number(keysNoise.value).
 roomTone.addEventListener('change',()=>{if(session?.room)session.room.wet.gain.setTargetAtTime(roomTone.value==='dry'?0:.185,context.currentTime,.04);});
 const refs=Array.from({length:14},(_,i)=>36+i*3);
 const slice=4.25;
-let context, buffers, master, session, ticket=0, loading=false;
-let soundPromise=null, timeline=[];
+let context, master, session, ticket=0, loading=false;
+const bankCache=new Map();
+let timeline=[];
 const message=t=>{status.textContent=t};
 const setVolume=()=>{if(master&&context)master.gain.setTargetAtTime(Number(volume.value)/100*.77,context.currentTime,.025)};
 volume.addEventListener('input',setVolume);
@@ -66,23 +68,28 @@ function setUI(){
 function setPlaybackSession(){
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
 }
-async function loadSamples(decoder){
- if(buffers)return buffers;
- if(!soundPromise)soundPromise=(async()=>{
-  const signal=typeof AbortSignal.timeout==='function'?AbortSignal.timeout(15000):undefined;
-  const response=await fetch(new URL('./salamander-pedal-v3.mp3',import.meta.url),{signal});
-  if(!response.ok)throw Error('piano bank unavailable');
-  const decoded=await decoder.decodeAudioData(await response.arrayBuffer());
-  const frames=Math.round(slice*decoded.sampleRate);
-  if(decoded.length<frames*refs.length-4096)throw Error('incomplete piano bank');
-  buffers=refs.map((_,i)=>{
-   const target=decoder.createBuffer(decoded.numberOfChannels,frames,decoded.sampleRate);
-   for(let c=0;c<decoded.numberOfChannels;c++)target.copyToChannel(decoded.getChannelData(c).subarray(i*frames,(i+1)*frames),c);
-   return target;
-  });
-  return buffers;
- })().catch(e=>{soundPromise=null;throw e});
- return soundPromise;
+async function decodeBank(decoder,file){
+ const signal=typeof AbortSignal.timeout==='function'?AbortSignal.timeout(18000):undefined;
+ const response=await fetch(new URL(file,import.meta.url),{signal});
+ if(!response.ok)throw Error('piano bank unavailable');
+ const decoded=await decoder.decodeAudioData(await response.arrayBuffer());
+ const frames=Math.round(slice*decoded.sampleRate);
+ if(decoded.length<frames*refs.length-4096)throw Error('incomplete piano bank');
+ return refs.map((_,i)=>{
+  const target=decoder.createBuffer(decoded.numberOfChannels,frames,decoded.sampleRate);
+  for(let c=0;c<decoded.numberOfChannels;c++)target.copyToChannel(decoded.getChannelData(c).subarray(i*frames,(i+1)*frames),c);
+  return target;
+ });
+}
+async function loadSamples(decoder,type=pianoBank.value){
+ if(!bankCache.has(type)){
+  const ready=(async()=>type==='studio'?
+   {type,soft:await decodeBank(decoder,'./studio-soft-v7.mp3'),firm:await decodeBank(decoder,'./studio-firm-v7.mp3')}:
+   {type,soft:await decodeBank(decoder,'./salamander-pedal-v3.mp3')})();
+  bankCache.set(type,ready);
+  ready.catch(()=>{if(bankCache.get(type)===ready)bankCache.delete(type);});
+ }
+ return bankCache.get(type);
 }
 async function bank(){
  setPlaybackSession();
@@ -102,8 +109,9 @@ async function bank(){
   await Promise.race([ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('audio resume timed out')),2600)})]);
  }finally{clearTimeout(timer)}
  if(context.state!=='running')throw Error('audio not running');
- await Promise.all([loadSamples(context),loadKeyNoise(context)]);
+ const [values]=await Promise.all([loadSamples(context),loadKeyNoise(context)]);
  if(context.state!=='running')throw Error('audio interrupted');
+ return values;
 }
 const mixCache=new WeakMap();
 function pianoRoom(ctx,bus,out){
@@ -160,24 +168,28 @@ function releaseSample(s,t,note,gain){
 function note(s,e,t){
  const ctx=s.ctx||context;
  const nearest=Math.max(0,Math.min(refs.length-1,Math.round((e.note-36)/3)));
- const source=ctx.createBufferSource(), gain=ctx.createGain(), filter=ctx.createBiquadFilter();
- source.buffer=(s.bank||buffers)[nearest];
- source.playbackRate.value=2**((e.note-refs[nearest])/12);
- filter.type='lowpass';filter.frequency.value=3200+e.gain*6500;
- source.connect(filter);filter.connect(gain);gain.connect(s.bus);
- gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(e.gain,t+.005);
- const pedal=s.pedal||0;
- const dry=Math.max(.075,e.hold*s.unit*.82);
- const available=source.buffer.duration/source.playbackRate.value-.065;
- // Longer recorded tails, not a looped oscillator. Repedal at a new harmony.
+ const isStudio=s.bank.type==='studio',speed=2**((e.note-refs[nearest])/12);
+ const blend=isStudio?Math.max(0,Math.min(1,(e.gain-.35)/.20)):0;
+ const layers=isStudio?
+  [[s.bank.soft[nearest],(1-blend)*1.39],[s.bank.firm[nearest],blend*.88]]:
+  [[s.bank.soft[nearest],1]];
+ const pedal=s.pedal||0,dry=Math.max(.075,e.hold*s.unit*.82);
+ const available=layers[0][0].duration/speed-.065;
  const harmonyEnd=s.changeAt==null?Infinity:Math.max(.09,s.changeAt-t);
  const releaseAt=Math.max(.045,Math.min(available,harmonyEnd,dry+pedal*(.24+s.bar*.74)));
  const release=.028+pedal*.065;
- gain.gain.setTargetAtTime(.0001,t+releaseAt,release);
- const end=Math.min(source.buffer.duration/source.playbackRate.value,releaseAt+release*5);
- source.start(t);source.stop(t+end);
+ for(const [sample,weight] of layers){
+  if(weight<.025)continue;
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+  source.buffer=sample;source.playbackRate.value=speed;
+  filter.type='lowpass';filter.frequency.value=isStudio?6400+blend*4700:3200+e.gain*6500;
+  source.connect(filter);filter.connect(gain);gain.connect(s.bus);
+  gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(e.gain*weight,t+(isStudio?.0025:.005));
+  gain.gain.setTargetAtTime(.0001,t+releaseAt,release);
+  source.start(t);source.stop(t+Math.min(sample.duration/speed,releaseAt+release*5));
+  source.onended=()=>{source.disconnect();gain.disconnect();filter.disconnect()};
+ }
  releaseSample(s,t+Math.min(dry,releaseAt),e.note,e.gain);
- source.onended=()=>{source.disconnect();gain.disconnect();filter.disconnect()};
 }
 function tick(s,t,accent){
  const ctx=s.ctx||context;
@@ -306,11 +318,11 @@ play.addEventListener('click',async()=>{
  if(!Number.isInteger(bpm)||bpm<40||bpm>200){message('تمپو باید عددی بین ۴۰ و ۲۰۰ باشد.');openPane('playing');tempo.focus();return}
  const token=++ticket;loading=true;setUI();message('در حال آماده‌کردن پیانو…');
  try{
-  await bank();if(token!==ticket)return;
+  const samples=await bank();if(token!==ticket)return;
   const spec=meterSpec(meter.value),pulse=60/bpm*spec.pulseFactor;
   timeline=expand(parsed);loading=false;
   const bus=context.createGain();const room=pianoRoom(context,bus,master);
-  const s={...spec,pre:count.checked,withClick:click.checked,pulse,unit:pulse/spec.sub,bar:pulse*spec.pulses,counter:0,at:context.currentTime+.095,bus,room,visual:[],lights:[],reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
+  const s={...spec,bank:samples,pre:count.checked,withClick:click.checked,pulse,unit:pulse/spec.sub,bar:pulse*spec.pulses,counter:0,at:context.currentTime+.095,bus,room,visual:[],lights:[],reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
   session=s;setUI();message('لوپ در حال پخش است.');schedule(s);
   s.timer=setInterval(()=>schedule(s),30);draw(s);
  }catch(e){
