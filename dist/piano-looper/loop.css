@@ -18,3 +18,5 @@
 @media(min-width:781px){.room{grid-template-areas:"stage editor" "presets editor";grid-template-rows:auto 1fr}.stage{grid-area:stage}.editor{grid-area:editor}.presets{grid-area:presets}.style-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:780px){.presets{margin:0}.style-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.style-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.intro{padding-block:19px 14px}.intro h1{font-size:clamp(2.25rem,10vw,3.25rem)}.intro>p:last-child{font-size:.92rem}}
+
+.phrase-label{margin:6px auto 0;color:#f7d194;font-size:.81rem;line-height:1.45;min-height:1.45em}

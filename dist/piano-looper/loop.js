@@ -1,9 +1,11 @@
-import {parse,preset,expand,meterSpec,arrangement} from './music.mjs?v=4';
+import {parse,preset,expand,meterSpec} from './music.mjs?v=4';
+import {phrasePosition,perform,sameHarmony} from './phrase.mjs?v=5';
 const $=id=>document.getElementById(id);
 const [tonic,mode,progression,make,chords,tempo,meter,pattern,count,click,play,stop,volume,status,error,current,next,beats,roll,list]=['tonic','mode','progression','preset','chords','tempo','meter','pattern','count','click','play','stop','volume','status','error','current','next','beats','roll','sequence'].map($);
 const rhythm=$('rhythm'),sustain=$('sustain'),sustainValue=$('sustain-value');
 const roomTone=$('room-tone'),keysNoise=$('keys-noise'),keysValue=$('keys-value');
-const adjust=[rhythm,pattern,sustain,roomTone,keysNoise];
+const human=$('human-phrase'),phraseLabel=$('phrase-label');
+const adjust=[rhythm,pattern,sustain,roomTone,keysNoise,human];
 const config=[tonic,mode,progression,make,chords,tempo,meter,count,click];
 const pedalAmount=()=>Number(sustain.value)/100;
 const updatePedal=()=>{sustainValue.value=Number(sustain.value).toLocaleString('fa-IR')+'٪';};
@@ -33,6 +35,8 @@ function beatSetup(n){
 }
 function paint(row,i,progress=0){
  current.textContent=row?.label||'—';next.textContent=row?.next||'—';
+ const phr=row?.phr;phraseLabel.hidden=!phr?.label;
+ if(phr?.label)phraseLabel.textContent='میزان '+phr.part.toLocaleString('fa-IR')+' از '+phr.total.toLocaleString('fa-IR')+' · '+phr.label;
  for(let j=0;j<beats.children.length;j++)beats.children[j].classList.toggle('active',j===i);
  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)roll.style.setProperty('--progress',String(progress));
  [...list.children].forEach((e,j)=>e.classList.toggle('active',j===row?.index));
@@ -180,6 +184,7 @@ function tick(s,t,accent){
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(accent?.16:.10,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.055);
  source.connect(g);g.connect(s.bus);source.start(t);source.stop(t+.057);source.onended=()=>{source.disconnect();g.disconnect()};
 }
+const noteTime=(s,e)=>Math.min(s.bar-.008,e.step*s.unit+(e.offset||0));
 function schedule(s){
  if(s!==session)return;
  const now=context.currentTime;
@@ -187,13 +192,14 @@ function schedule(s){
  if(s.at<now-.055){const jump=Math.max(1,Math.floor((now-s.at)/s.bar)+1);s.counter+=jump;s.at+=jump*s.bar}
  while(s.at<now+.14){
   const index=s.counter-Number(s.pre);
-  const row=index<0?null:timeline[index%timeline.length];
-  const upcoming=timeline[Math.max(0,index+1)%timeline.length];
+  const phr=index<0?null:phrasePosition(timeline,index,human.checked);
+  const row=phr?.row;
+  const upcoming=phr?.next||timeline[0];
   const at=s.at;
   if(row){
-   s.pedal=pedalAmount();s.changeAt=row.label!==upcoming.label?at+s.bar:undefined;
-   for(const e of arrangement(row,s,pattern.value,index,rhythm.value)){
-   const time=at+e.step*s.unit+(e.offset||0);
+   s.pedal=pedalAmount();s.changeAt=!sameHarmony(row,upcoming)?at+s.bar:undefined;
+   for(const e of perform(phr,s,pattern.value,index,rhythm.value,human.checked)){
+   const time=at+noteTime(s,e);
    if(time>=now-.024)note(s,e,Math.max(now+.002,time));
    }
   }
@@ -201,7 +207,7 @@ function schedule(s){
    const time=at+p*s.pulse;
    if(time>=now-.024)tick(s,Math.max(now+.002,time),p===0||(s.pulses===6&&p===3));
   }
-  s.visual.push({at,row:row?{...row,next:upcoming.label}:{label:'• • •',next:upcoming.label}});
+  s.visual.push({at,row:row?{...row,next:upcoming.label,phr}:{label:'• • •',next:upcoming.label}});
   s.at+=s.bar;s.counter++;
  }
 }
@@ -263,7 +269,8 @@ renderButton.addEventListener('click',async()=>{
  const p=pieces(),bpm=Number(tempo.value), Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
  if(!p){chords.focus();return}if(!Number.isInteger(bpm)||bpm<40||bpm>200){message('تمپو باید عددی بین ۴۰ و ۲۰۰ باشد.');tempo.focus();return}
  const rows=expand(p), spec=meterSpec(meter.value), pulse=60/bpm*spec.pulseFactor, bar=pulse*spec.pulses;
- const seconds=rows.length*bar;
+ const span=human.checked&&rows.length===1?2:rows.length;
+ const seconds=span*bar;
  if(seconds>60){message('پخش سازگار از لوپ تا ۶۰ ثانیه پشتیبانی می‌کند. توالی را کوتاه‌تر کن.');return}
  if(!Offline){message('این مرورگر پخش سازگار را پشتیبانی نمی‌کند. در Safari بازش کن.');return}
  rendering=true;setUI();message('در حال آماده‌کردن همین آکوردها برای پخش‌گر گوشی…');
@@ -274,9 +281,10 @@ renderButton.addEventListener('click',async()=>{
   limiter.threshold.value=-14;limiter.ratio.value=3;bus.gain.value=Number(volume.value)/100*.77;
   pianoRoom(offline,bus,limiter);limiter.connect(offline.destination);
   const s={ctx:offline,bank:values,bus,unit:pulse/spec.sub,pedal:pedalAmount(),bar};
-  for(let i=0;i<rows.length;i++){
-   s.changeAt=rows[i].label!==rows[(i+1)%rows.length].label?(i+1)*bar:undefined;
-   for(const e of arrangement(rows[i],spec,pattern.value,i,rhythm.value))note(s,e,i*bar+e.step*s.unit+(e.offset||0));
+  for(let i=0;i<span;i++){
+   const phr=phrasePosition(rows,i,human.checked);
+   s.changeAt=!sameHarmony(phr.row,phr.next)?(i+1)*bar:undefined;
+   for(const e of perform(phr,spec,pattern.value,i,rhythm.value,human.checked))note(s,e,i*bar+noteTime(s,e));
    if(click.checked)for(let j=0;j<spec.pulses;j++)tick(s,i*bar+j*pulse,j===0||(spec.pulses===6&&j===3));
   }
   objectURL=URL.createObjectURL(encodeWave(await offline.startRendering()));
