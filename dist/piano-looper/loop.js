@@ -1,12 +1,15 @@
-import {parse,preset,expand,meterSpec,arrangement} from './music.mjs?v=3';
+import {parse,preset,expand,meterSpec,arrangement} from './music.mjs?v=4';
 const $=id=>document.getElementById(id);
 const [tonic,mode,progression,make,chords,tempo,meter,pattern,count,click,play,stop,volume,status,error,current,next,beats,roll,list]=['tonic','mode','progression','preset','chords','tempo','meter','pattern','count','click','play','stop','volume','status','error','current','next','beats','roll','sequence'].map($);
 const rhythm=$('rhythm'),sustain=$('sustain'),sustainValue=$('sustain-value');
-const adjust=[rhythm,pattern,sustain];
+const roomTone=$('room-tone'),keysNoise=$('keys-noise'),keysValue=$('keys-value');
+const adjust=[rhythm,pattern,sustain,roomTone,keysNoise];
 const config=[tonic,mode,progression,make,chords,tempo,meter,count,click];
 const pedalAmount=()=>Number(sustain.value)/100;
 const updatePedal=()=>{sustainValue.value=Number(sustain.value).toLocaleString('fa-IR')+'٪';};
 sustain.addEventListener('input',updatePedal);
+keysNoise.addEventListener('input',()=>{keysValue.value=Number(keysNoise.value).toLocaleString('fa-IR')+'٪';});
+roomTone.addEventListener('change',()=>{if(session?.room)session.room.wet.gain.setTargetAtTime(roomTone.value==='dry'?0:.185,context.currentTime,.04);});
 const refs=Array.from({length:14},(_,i)=>36+i*3);
 const slice=4.25;
 let context, buffers, master, session, ticket=0, loading=false;
@@ -41,16 +44,19 @@ function paint(row,i,progress=0){
 function preview(){
  const p=pieces();
  beatSetup(meterSpec(meter.value).pulses);
+ draftList(p||[]);
  if(p){showList(p);paint({label:p[0].label,next:(p[0].bars>1?p[0]:p[1]||p[0]).label},-1)}else{list.replaceChildren();paint(null,-1)}
 }
-make.addEventListener('click',()=>{chords.value=preset(tonic.value,mode.value,progression.value);preview()});
-chords.addEventListener('input',preview);meter.addEventListener('change',preview);
+make.addEventListener('click',()=>{picked=-1;chords.value=preset(tonic.value,mode.value,progression.value);preview()});
+chords.addEventListener('input',()=>{picked=-1;preview()});meter.addEventListener('change',preview);
 function setUI(){
  const locked=loading||Boolean(session);
  for(const el of config)el.disabled=locked;
  play.disabled=locked||rendering;stop.disabled=!locked;renderButton.disabled=rendering;
  for(const el of adjust)el.disabled=rendering;
  if(rendering)for(const el of config)el.disabled=true;
+ picker.disabled=locked||rendering;
+ for(const el of styleButtons)el.disabled=rendering||loading;
 }
 function setPlaybackSession(){
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
@@ -91,9 +97,61 @@ async function bank(){
   await Promise.race([ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('audio resume timed out')),2600)})]);
  }finally{clearTimeout(timer)}
  if(context.state!=='running')throw Error('audio not running');
- await loadSamples(context);
+ await Promise.all([loadSamples(context),loadKeyNoise(context)]);
  if(context.state!=='running')throw Error('audio interrupted');
 }
+const mixCache=new WeakMap();
+function pianoRoom(ctx,bus,out){
+ const wet=ctx.createGain(),filter=ctx.createBiquadFilter(),convo=ctx.createConvolver();
+ filter.type='lowpass';filter.frequency.value=6000;
+ let response=mixCache.get(ctx);
+ if(!response){
+  const sr=ctx.sampleRate,len=Math.floor(1.15*sr);response=ctx.createBuffer(2,len,sr);
+  for(let c=0;c<2;c++){
+   const d=response.getChannelData(c);let seed=(1836311903+183*c)>>>0;
+   for(let i=Math.round(.022*sr);i<len;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const t=i/sr;d[i]=(seed/4294967296*2-1)*Math.exp(-t*5.8)*.10;
+   }
+   for(const [t,a] of [[.026,.7],[.046,.40],[.072,.29],[.101,.18]]){
+    const i=Math.round((t+c*.004)*sr);d[i]+=a;
+   }
+  }
+  mixCache.set(ctx,response);
+ }
+ convo.buffer=response;
+ bus.connect(out);bus.connect(convo);convo.connect(filter);filter.connect(wet);wet.connect(out);
+ wet.gain.value=roomTone.value==='dry'?0:.185;
+ return {wet,filter,convo,disconnect(){wet.disconnect();filter.disconnect();convo.disconnect();}};
+}
+let noise=[],noisePromise;
+async function loadKeyNoise(ctx){
+ if(noise.length)return;
+ if(!noisePromise)noisePromise=(async()=>{
+  const signal=typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):undefined;
+  const r=await fetch(new URL('./keys-v4.mp3',import.meta.url),{signal});
+  if(!r.ok)throw Error('key release samples unavailable');
+  const decoded=await ctx.decodeAudioData(await r.arrayBuffer());
+  const frames=Math.round(.32*decoded.sampleRate);
+  noise=Array.from({length:4},(_,i)=>{
+   const b=ctx.createBuffer(decoded.numberOfChannels,frames,decoded.sampleRate);
+   for(let j=0;j<decoded.numberOfChannels;j++)b.copyToChannel(decoded.getChannelData(j).subarray(i*frames,(i+1)*frames),j);
+   return b;
+  });
+ })().catch(()=>{noisePromise=null});
+ return noisePromise;
+}
+function releaseSample(s,t,note,gain){
+ const mix=Number(keysNoise.value)/100;
+ if(!mix||!noise.length)return;
+ const ctx=s.ctx||context;
+ const source=ctx.createBufferSource(), loud=ctx.createGain();
+ source.buffer=noise[Math.max(0,Math.min(3,Math.round((note-36)/12)))];
+ loud.gain.value=mix*(.034+Math.min(.5,gain)*.050);
+ source.connect(loud);loud.connect(s.bus);
+ source.start(t);source.onended=()=>{source.disconnect();loud.disconnect()};
+}
+
 function note(s,e,t){
  const ctx=s.ctx||context;
  const nearest=Math.max(0,Math.min(refs.length-1,Math.round((e.note-36)/3)));
@@ -113,6 +171,7 @@ function note(s,e,t){
  gain.gain.setTargetAtTime(.0001,t+releaseAt,release);
  const end=Math.min(source.buffer.duration/source.playbackRate.value,releaseAt+release*5);
  source.start(t);source.stop(t+end);
+ releaseSample(s,t+Math.min(dry,releaseAt),e.note,e.gain);
  source.onended=()=>{source.disconnect();gain.disconnect();filter.disconnect()};
 }
 function tick(s,t,accent){
@@ -163,7 +222,7 @@ function halt(show=true){
  if(session){
   const s=session;session=null;clearInterval(s.timer);cancelAnimationFrame(s.frame);
   const t=context.currentTime;s.bus.gain.cancelScheduledValues(t);s.bus.gain.setTargetAtTime(.0001,t,.013);
-  setTimeout(()=>s.bus.disconnect(),90);
+  setTimeout(()=>{s.bus.disconnect();s.room?.disconnect();},100);
  }
  setUI();preview();if(show)message('لوپ متوقف شد');
 }
@@ -210,10 +269,10 @@ renderButton.addEventListener('click',async()=>{
  rendering=true;setUI();message('در حال آماده‌کردن همین آکوردها برای پخش‌گر گوشی…');
  try{
   const hz=32000,offline=new Offline(2,Math.ceil(seconds*hz),hz);
-  const values=await loadSamples(offline);
+  const [values]=await Promise.all([loadSamples(offline),loadKeyNoise(offline)]);
   const bus=offline.createGain(),limiter=offline.createDynamicsCompressor();
   limiter.threshold.value=-14;limiter.ratio.value=3;bus.gain.value=Number(volume.value)/100*.77;
-  bus.connect(limiter);limiter.connect(offline.destination);
+  pianoRoom(offline,bus,limiter);limiter.connect(offline.destination);
   const s={ctx:offline,bank:values,bus,unit:pulse/spec.sub,pedal:pedalAmount(),bar};
   for(let i=0;i<rows.length;i++){
    s.changeAt=rows[i].label!==rows[(i+1)%rows.length].label?(i+1)*bar:undefined;
@@ -239,8 +298,8 @@ play.addEventListener('click',async()=>{
   await bank();if(token!==ticket)return;
   const spec=meterSpec(meter.value),pulse=60/bpm*spec.pulseFactor;
   timeline=expand(parsed);loading=false;
-  const bus=context.createGain();bus.connect(master);
-  const s={...spec,pre:count.checked,withClick:click.checked,pulse,unit:pulse/spec.sub,bar:pulse*spec.pulses,counter:0,at:context.currentTime+.095,bus,visual:[],reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
+  const bus=context.createGain();const room=pianoRoom(context,bus,master);
+  const s={...spec,pre:count.checked,withClick:click.checked,pulse,unit:pulse/spec.sub,bar:pulse*spec.pulses,counter:0,at:context.currentTime+.095,bus,room,visual:[],reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
   session=s;setUI();message('لوپ در حال پخش است.');schedule(s);
   s.timer=setInterval(()=>schedule(s),30);draw(s);
  }catch(e){
@@ -249,4 +308,67 @@ play.addEventListener('click',async()=>{
  }
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){player.pause();if(session||loading){halt(false);message('با خروج از صفحه، پخش متوقف شد.')}}});
+const picker=$('chord-picker'),drafts=$('drafts'),pickRoot=$('pick-root'),pickQuality=$('pick-quality'),pickBars=$('pick-bars');
+const addChord=$('pick-add'),replaceChord=$('pick-replace'),deleteChord=$('pick-delete'),builderHelp=$('builder-help');
+const styleNote=$('style-note'),styleButtons=[...document.querySelectorAll('.style')];
+let picked=-1;
+const recipes={
+ 'iran-ballad':['4/4','straight',77,75],'iran-dambuli':['6/8','native',106,31],
+ 'iran-dance':['6/8','native',119,24],'iran-open':['4/4','quarter',65,88],
+ 'iran-answer':['4/4','dotted',76,65],'iran-roll':['4/4','sixteenth',92,56]
+};
+function styleSelection(){
+ for(const el of styleButtons)el.setAttribute('aria-pressed',String(el.dataset.style===pattern.value));
+}
+pattern.addEventListener('change',styleSelection);
+for(const el of styleButtons)el.addEventListener('click',()=>{
+ const [signature,grid,bpm,pedal]=recipes[el.dataset.style];
+ pattern.value=el.dataset.style;rhythm.value=grid;sustain.value=String(pedal);updatePedal();
+ if(!session&&!loading){meter.value=signature;tempo.value=String(bpm);preview();}
+ clearPlayer();styleSelection();
+ styleNote.textContent=session?'الگو از میزان بعد اجرا می‌شود. میزان و تمپو ثابت مانده‌اند.':'آماده شد. «پخش لوپ» را بزن؛ آکوردهای خودت حفظ شدند.';
+});
+function draftList(parts){
+ if(picked>=parts.length)picked=-1;
+ drafts.replaceChildren(...parts.map((c,i)=>{
+  const btn=document.createElement('button');
+  btn.type='button';btn.dir='ltr';btn.textContent=c.label+(c.bars>1?' ×'+c.bars:'');
+  btn.setAttribute('aria-pressed',String(picked===i));btn.setAttribute('aria-label','ویرایش آکورد '+(i+1)+': '+c.label);
+  btn.addEventListener('click',()=>{
+   picked=i;
+   const raw=/^([A-G][#b]?)([^/]*)/.exec(c.label);
+   if(raw){
+    pickRoot.value=raw[1];if(!pickRoot.value)pickRoot.value=raw[1].toUpperCase();
+    const q=raw[2].replace(/^M(?=[679]|$)/,'maj');
+    if([...pickQuality.options].some(o=>o.value===q))pickQuality.value=q;
+   }
+   pickBars.value=String(c.bars);
+   builderHelp.textContent='آکورد انتخاب‌شده: '+c.label;
+   [...drafts.children].forEach((button,k)=>button.setAttribute('aria-pressed',String(k===i)));
+   replaceChord.disabled=false;deleteChord.disabled=false;
+  });
+  return btn;
+ }));
+ replaceChord.disabled=picked<0;deleteChord.disabled=picked<0;
+}
+function builderChange(op){
+ let a=[];
+ try{if(chords.value.trim())a=parse(chords.value).map(x=>x.label+(x.bars>1?':'+x.bars:''));}catch{builderHelp.textContent='اول متن آکورد را درست کن یا پاکش کن.';chords.focus();return}
+ const v=pickRoot.value+pickQuality.value+(pickBars.value==='1'?'':':'+pickBars.value);
+ if(op==='add'){
+  if(a.length>=16){builderHelp.textContent='توالی حداکثر ۱۶ آکورد دارد.';return}
+  a.push(v);picked=a.length-1;
+ }else if(picked>=0&&picked<a.length){
+  if(op==='replace')a[picked]=v;
+  else{a.splice(picked,1);picked=-1;}
+ }else return;
+ chords.value=a.join(' | ');
+ clearPlayer();preview();
+ builderHelp.textContent=op==='add'?'اضافه شد: '+v:op==='replace'?'جایگزین شد: '+v:'آکورد حذف شد.';
+}
+addChord.addEventListener('click',()=>builderChange('add'));
+replaceChord.addEventListener('click',()=>builderChange('replace'));
+deleteChord.addEventListener('click',()=>builderChange('delete'));
+styleSelection();
+
 preview();

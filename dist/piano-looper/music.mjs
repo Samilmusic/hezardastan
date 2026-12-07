@@ -38,6 +38,7 @@ export function groove(spec,rhythm){
  return Array.from({length:groups},(_,j)=>f.map(v=>(j+v)*block)).flat();
 }
 export function arrangement(chord,spec,style,bar,rhythm='native'){
+ if(style.startsWith('iran-'))return iranArrangement(chord,spec,style,bar,rhythm);
  const {pulses,sub}=spec,max=pulses*sub,h=chord.high,n=h.length;
  const grid=groove(spec,rhythm), mirrored=k=>{const j=k%(2*n-2);return j<n?j:2*n-2-j};
  const result=[{step:0,note:chord.bass,gain:.59,hold:1.35}];
@@ -86,4 +87,53 @@ export function arrangement(chord,spec,style,bar,rhythm='native'){
  }
  if(grid.length>=6&&style!=='ballad')push(max/2,chord.bass+(bar%2?12:0),.31,1.2);
  return result.sort((a,b)=>a.step-b.step||((a.offset||0)-(b.offset||0)));
+}
+function iranArrangement(chord,spec,style,bar,rhythm){
+ const max=spec.pulses*spec.sub, h=chord.high, n=h.length;
+ const [l,m,top]=[h[0],h[Math.min(1,n-1)],h[n-1]], b=chord.bass;
+ const bass=(oct=0)=>b+oct;
+ const u=max/(spec.pulses===6?2:spec.pulses), slots=groove(spec,rhythm);
+ const out=[];
+ const e=(f,note,gain,hold=1,offset=0)=>{if(f>=0&&f<max)out.push({step:f,note:Math.min(78,note),gain,hold,offset})};
+ const subAt=(i,fallback)=>slots[i]??fallback*max;
+ const dyad=(at,notes,gain,hold)=>notes.forEach((k,i)=>e(at,k,gain-i*.036,hold,.022*i));
+ if(style==='iran-ballad'){
+  e(0,b,.58,1.6);e(subAt(1,.13),l,.32,1.4);e(subAt(2,.25),m,.35,1.35);
+  dyad(subAt(3,.38),[top,m],.43,1.35);e(max*.55,b+12,.30,1);
+  e(subAt(slots.length-1,.85),bar%2===0?top:l,.27,.9);
+ }else if(style==='iran-dambuli'){
+  const groups=spec.pulses===6?2:spec.pulses;
+  for(let j=0;j<groups;j++){
+   const at=j*u;e(at,bass(j%2?7:0),j===0?.62:.49,.8);
+   dyad(at+u*(j%2?.33:.58),[m,top],.51,.43);
+   e(at+u*(j%2?.78:.89),l,.24,.37);
+  }
+ }else if(style==='iran-dance'){
+  e(0,b,.68,.75);dyad(u/3,[m,top],.47,.5);e(2*u/3,l,.33,.45);
+  for(let f=u;f<max;f+=u){
+   e(f,b+12,.43,.5);e(f+u/3,l,.26,.37);dyad(f+2*u/3,[m,top],.52,.42);
+  }
+ }else if(style==='iran-open'){
+  e(0,b,.60,1.9);e(max*.19,b+12,.27,1.4);
+  dyad(subAt(Math.floor(slots.length*.37),.35),[l,top],.39,1.65);
+  e(max*.59,m,.30,1.6);dyad(max*.76,[l,top],.31,1.4);
+ }else if(style==='iran-answer'){
+  e(0,b,.57,1.7);
+  const line=bar%2?[top,m,l,m]:[l,m,top,m];
+  for(let j=0;j<line.length;j++){
+   const i=Math.min(slots.length-1,Math.floor(j*slots.length/4));
+   e(subAt(i,j/4),line[j],j===2?.54:.32,1.46,.018+j*.004);
+  }
+  e(max*.48,b+12,.28,.9);
+ }else{
+  e(0,b,.56,1.50);
+  const line=[l,m,top,l,m,top,top,m,l,m,top,m];
+  for(let j=0;j<slots.length;j++){
+   const k=bar%2?line.length-1-(j%line.length):j%line.length;
+   const swell=.24+.23*Math.sin(Math.PI*(j+1)/(slots.length+1));
+   e(slots[j],line[k],swell,.98,j%4===2?.014:0);
+  }
+  e(max*.5,b+12,.29,1.1);
+ }
+ return out.sort((a,b)=>a.step-b.step);
 }
