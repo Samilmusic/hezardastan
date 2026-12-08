@@ -5,7 +5,7 @@ const key='sb_publishable_BPYP79Lh70nWiwxExhRBvw_dRgVsed7';
 const note=document.getElementById('gate-note');
 let auth,mounted=false,identity='',picture='',checkBusy=false;
 const fail=status=>{
- if(!mounted)note.textContent=status===403?'این ابزار فقط برای حساب هنرجوی فعال باز می‌شود.':status===401?'برای استفاده، با حساب هنرجو وارد پرتال شو.':'ارتباط برقرار نشد. صفحه را دوباره باز کن.';
+ if(!mounted)note.textContent=status===403?'این ابزار برای مدیر، استاد و هنرجوی فعال باز می‌شود.':status===401?'برای استفاده، وارد پرتال شو.':'ارتباط برقرار نشد. صفحه را دوباره باز کن.';
 };
 async function asset(name){
  const got=await auth.getSession();
@@ -34,7 +34,7 @@ async function start(){
   const style=document.createElement('style');style.textContent=p.css;document.head.append(style);
   // The gated response contains only this academy's fixed build, never user input.
   document.body.innerHTML=p.html;
-  document.title='هم‌نواز | پرتال هنرجویی';
+  document.title='هم‌نواز | پرتال هزاردستان';
   const script=document.createElement('script');script.textContent=p.js.replaceAll('hamnavaz-score-v1','hamnavaz-score-v2:'+identity);document.body.append(script);
   mounted=true;
   asset('grand-stage.webp').then(r=>r.blob()).then(b=>{picture=URL.createObjectURL(b);const img=document.getElementById('grand-photo');if(img)img.src=picture;}).catch(()=>{});
