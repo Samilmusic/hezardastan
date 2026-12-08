@@ -72,6 +72,16 @@
    "gainDb": 3.6,
    "finalLUFS": -20,
    "finalPeakDbfs": -3.6
+  },
+  "style-sad-pop": {
+   "engine": "new",
+   "pattern": "sadpop",
+   "pedal": "on",
+   "rawLUFS": -23.6,
+   "rawPeakDbfs": -8.6,
+   "gainDb": 3.6,
+   "finalLUFS": -20,
+   "finalPeakDbfs": -5
   }
  }
 }

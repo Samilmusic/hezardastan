@@ -36,6 +36,8 @@ export const PATTERNS = {
     about: 'یک آکورد نرم و جا برای خواننده؛ جواب کوتاه در انتهای میزان' },
   flow: { label: 'آرپژ روان', short: 'آرپژ', meter: '4/4', bpm: 72, sub: '16', pedal: 'on', pedalEvery: 'chord',
     about: 'موج پیوستهٔ دو دست از بم تا زیر' },
+  sadpop: { label: 'Sad Pop (آرپژ شما)', short: 'Sad Pop', meter: '4/4', bpm: 80, sub: '8', pedal: 'on', pedalEvery: 'chord',
+    about: 'از روی نت شما: بم با اکتاو، سوم، هفتم، پنجم، پایه و پنجمِ بالا که کشیده می‌شود؛ میزان دومِ همان آکورد فقط طنین است' },
   pulse: { label: 'ضرب ساده', short: 'ضرب ساده', meter: '4/4', bpm: 80, sub: '8', pedal: 'half', pedalEvery: 'chord',
     about: 'آکورد روی هر ضرب برای نگه‌داشتن ریتم' },
 };
@@ -204,6 +206,37 @@ const builders = {
       const v = i === 0 ? 38 : k === n - 1 ? 48 : isBass ? 30 : 35;
       note(ev, t, step * (isBass ? 4 : 2.2), ladder[k], v + d, k === n - 1 ? 'top' : isBass ? 'bass' : 'inner');
     });
+    return ev;
+  },
+
+  // "Sad Pop", transcribed from the user's own two-bar figure on Am (4/4, pedal down):
+  //   A3+A4 (quarter) · C4 G4 (eighths) · E4 A4~A4 E5 (eighths, A4 tied) | E5 held (dotted half), rest.
+  // Read as chord functions: low root + octave, third, seventh, fifth, octave, fifth above.
+  // Over a triad without a seventh: minor takes the minor seventh (as written), major takes the ninth.
+  // Velocities keep the shape of the user's MIDI file, scaled by 0.8 to sit with the other styles
+  // (the seventh/ninth is a colour tone, marked 'fill'). A second bar of the same harmony is the written
+  // held bar: no new notes, the top note keeps ringing.
+  sadpop(bar, o) {
+    const m = METERS[o.meter];
+    const ev = [], d = o.dyn, c = bar.chord;
+    const e8 = m.barTicks / 8; // eighth-note grid of the 4/4 original, scaled to the bar
+    const holdBar = bar.run > 1 && bar.runPart % 2 === 1;
+    if (holdBar) return ev;
+    const lowPc = c.bass ?? c.root;
+    const low = 50 + ((lowPc - 50) % 12 + 12) % 12;              // A -> A3, F -> F3, E -> E3, C -> C4
+    const root = low + ((c.root - low) % 12 + 12) % 12;
+    const third = c.intervals[1] ?? 4;
+    const fifth = c.intervals.find(i => i === 7 || i === 6 || i === 8) ?? 7;
+    const seventh = c.intervals.find(i => i === 9 && c.intervals.includes(6) || i === 10 || i === 11)
+      ?? (c.intervals.includes(3) ? 10 : 14);
+    const ring = bar.run > 1 && !bar.changesNext ? m.barTicks * 1.75 - e8 * 7 : m.barTicks - e8 * 7;
+    note(ev, 0, e8 * 2, low, 39 + d, 'bass');
+    note(ev, 0, e8 * 2, root + 12, 53 + d, 'top');
+    note(ev, e8 * 2, e8, root + third, 30 + d, 'inner');
+    note(ev, e8 * 3, e8, root + seventh, 41 + d, 'fill');
+    note(ev, e8 * 4, e8, root + fifth, 31 + d, 'inner');
+    note(ev, e8 * 5, e8 * 2, root + 12, 38 + d, 'inner');
+    note(ev, e8 * 7, ring, Math.min(84, root + fifth + 12), 62 + d, 'top');
     return ev;
   },
 
