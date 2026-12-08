@@ -1,13 +1,14 @@
 // Hamnavaz for the academy portal. Nothing playable is sent until the account is checked:
 // admins and teachers (academy_staff) and students with an active (non-archived) class record.
-// bundle.json and manifest.json are built by `node hamnavaz/tools/build-gated.mjs` into ./assets; the sample
+// bundle.json and manifest.json are built by `node hamnavaz/tools/build-gated.mjs` into ./assets.ts; the sample
 // packs it makes are uploaded to the private Storage bucket hamnavaz-samples, read here with the service role.
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.8';
+import {BUNDLE_JSON,MANIFEST_JSON} from './assets.ts';
 const origins=['https://avayehezardastan.com','https://www.avayehezardastan.com','https://avaye-hezardastan.sajjadalirezaie7.chatgpt.site'];
 const STAFF=new Set(['admin','teacher']);
 const types:Record<string,string>={'.json':'application/json','.bin':'application/octet-stream'};
 const allowed=/^(bundle|manifest\.json|pack-\d{1,2}\.bin|permit)$/;
-const read=(name:string)=>Deno.readFile(new URL('./assets/'+name,import.meta.url));
+const files:Record<string,string>={'bundle.json':BUNDLE_JSON,'manifest.json':MANIFEST_JSON};
 Deno.serve(async req=>{
  const origin=req.headers.get('origin')||'';
  const cors={'Access-Control-Allow-Origin':origins.includes(origin)?origin:origins[0],'Access-Control-Allow-Headers':'apikey,content-type,authorization','Access-Control-Allow-Methods':'POST,OPTIONS','Vary':'Origin'};
@@ -38,7 +39,7 @@ Deno.serve(async req=>{
    const {data,error:missing}=await db.storage.from('hamnavaz-samples').download(file);
    if(missing||!data)return respond({message:'فایل صدا پیدا نشد'},503);
    body=data;
-  }else body=await read(file);
+  }else body=files[file];
   return new Response(body,{headers:{...cors,'Content-Type':types[file.slice(file.lastIndexOf('.'))],'Cache-Control':'private, no-store'}});
  }catch{return respond({message:'خطا؛ دوباره تلاش کنید'},500)}
 });

@@ -4,4 +4,3 @@ project_id = "azastzjxnzjaloxmnbfd"
 [functions.student-piano-looper]
 # The function verifies the session itself, as the previous version did.
 verify_jwt = false
-static_files = ["./functions/student-piano-looper/assets/*.json"]
