@@ -77,6 +77,7 @@
     <section id="p-chords" role="tabpanel" aria-labelledby="t-chords">
       <div class="grid-head">
         <p id="grid-hint" class="hint" aria-live="polite">بلوک را لمس کن تا ویرایش شود؛ برای جابه‌جایی بکش.</p>
+        <button class="icon sing-open" id="sing-open" type="button" aria-haspopup="dialog"><span aria-hidden="true">🎤</span> بخوان</button>
         <button class="icon" id="undo" type="button" disabled aria-label="برگرداندن آخرین تغییر">↶ برگردان</button>
       </div>
       <div class="grid" id="grid" dir="ltr" role="list" aria-label="ترتیب آکوردها، از چپ به راست"></div>
@@ -182,6 +183,36 @@
     <div class="sheet-head"><h2 id="ab-title">مقایسهٔ صدا</h2><button type="button" class="icon" id="ab-close">بستن</button></div>
     <p class="hint">همهٔ فایل‌ها با نت‌ها و زمان‌بندی یکسان ساخته و هم‌بلندی شده‌اند (−20 LUFS). <bdi dir="ltr">Am | Am | F | E7</bdi> · <bdi dir="ltr">74 BPM</bdi> · بیس آرام، Am دوم جوابِ Am اول، پایان با رهاشدن طبیعی صدا.</p>
     <div class="ab-list" id="ab-list"></div>
+  </div>
+</div>
+
+<div class="sheet" id="sing" hidden role="dialog" aria-modal="true" aria-labelledby="sing-title">
+  <div class="sheet-card">
+    <div class="sheet-head"><h2 id="sing-title">بخوان، همراهی کنم</h2><button type="button" class="icon" id="sing-close">بستن</button></div>
+    <p class="hint" id="sing-intro">یک جملهٔ کوتاه از آهنگ را بخوان یا با «لا» زمزمه کن (۴ تا ۲۰ ثانیه، بی‌ساز و بی‌صدای دیگر). گام، سرعت و آکوردها را از روی صدای تو پیدا می‌کنم. صدا ضبط یا ارسال نمی‌شود؛ همه‌چیز همین‌جا روی دستگاه حساب می‌شود.</p>
+    <div class="sing-rec">
+      <button type="button" class="sing-btn" id="sing-rec" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span id="sing-rec-label">شروع ضبط</span></button>
+      <div class="sing-live" aria-live="off">
+        <output id="sing-note" dir="ltr">–</output>
+        <span class="sing-meter" aria-hidden="true"><i id="sing-level"></i></span>
+        <output id="sing-time">۰:۰۰</output>
+      </div>
+    </div>
+    <p class="hint" id="sing-msg" aria-live="polite"></p>
+    <div id="sing-result" hidden>
+      <div class="sing-facts" id="sing-facts"></div>
+      <div class="seg sing-vars" id="sing-vars" role="radiogroup" aria-label="نوع هارمونی">
+        <button type="button" role="radio" data-v="simple">ساده</button>
+        <button type="button" role="radio" data-v="pop">پاپ ایرانی</button>
+        <button type="button" role="radio" data-v="colour">رنگی</button>
+      </div>
+      <p class="sing-chords" id="sing-chords" dir="ltr"></p>
+      <label class="sing-check"><input type="checkbox" id="sing-melody"> ملودی من هم روی حامل بیاید</label>
+      <div class="sing-actions">
+        <button type="button" class="add" id="sing-apply">بچین و پخش کن</button>
+        <button type="button" class="icon" id="sing-again">دوباره بخوان</button>
+      </div>
+    </div>
   </div>
 </div>
 

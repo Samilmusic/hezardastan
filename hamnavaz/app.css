@@ -189,6 +189,30 @@ details.more button{min-height:40px;border-radius:10px;border:1px solid var(--li
 .ab-item span{display:block;font-size:12px;color:var(--muted)}
 .ab-item audio{width:100%;margin-top:6px;height:40px}
 
+/* sing, I'll accompany */
+.sing-open{color:var(--gold2);border-color:#8a6a3e;white-space:nowrap}
+.sing-rec{display:flex;align-items:center;gap:12px;margin-top:12px}
+.sing-btn{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 18px;border-radius:26px;border:1px solid #8a6a3e;background:var(--panel2);font-size:16px;font-weight:700;color:var(--gold2)}
+.sing-btn .dot{width:14px;height:14px;border-radius:50%;background:var(--danger)}
+.sing-btn[aria-pressed=true]{background:#3a1d17;border-color:var(--danger);color:var(--ink)}
+.sing-btn[aria-pressed=true] .dot{border-radius:3px;animation:singPulse 1s ease-in-out infinite}
+.sing-btn:disabled{opacity:.4}
+@keyframes singPulse{50%{opacity:.35}}
+.sing-live{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+#sing-note{font:700 22px/1 Vazirmatn,sans-serif;min-width:3.2ch;color:var(--gold2);text-align:center}
+.sing-meter{flex:1;height:8px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.sing-meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .06s linear}
+#sing-time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sing-facts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.sing-facts span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:var(--panel2)}
+.sing-facts b{color:var(--gold2)}
+.sing-vars button{flex:1}
+.sing-chords{font:700 17px/1.6 Vazirmatn,sans-serif;margin:10px 0;padding:8px 10px;border:1px dashed var(--line2);border-radius:10px;text-align:left;word-spacing:2px}
+.sing-check{display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0 12px}
+.sing-actions{display:flex;gap:8px}
+.sing-actions .add{flex:1;min-height:48px;border-radius:12px;font-weight:700;background:var(--gold);color:#1b120b;border:1px solid var(--gold)}
+.sing-actions .icon{min-height:48px}
+
 /* small phones (320 x 568 class): keep six blocks and transport in reach */
 @media (max-width:359px){
   .brand span,.load span{display:none}

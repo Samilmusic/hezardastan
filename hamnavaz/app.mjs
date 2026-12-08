@@ -6,6 +6,7 @@ import { parseChord, parseProgression, formatProgression, QUALITY_MENU, KEY_PROG
 import * as S from './engine/score.mjs';
 import { buildMidi } from './engine/midi.mjs';
 import { zipStore } from './engine/zip.mjs';
+import * as Listen from './engine/listen.mjs';
 
 const $ = id => document.getElementById(id);
 const fa = n => Number(n).toLocaleString('fa-IR');
@@ -972,3 +973,125 @@ addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout((
 
 // test hook (read-only view of state plus the player)
 window.__hz = { state, get playing() { return playing; }, get loaded() { return loaded; }, get ctx() { return ctx; }, get piano() { return piano; }, planBars: () => planBars(state.blocks), moveBlock, selectNote: i => { noteSel = i; renderStaff(); renderNoteTools(); }, get noteSel() { return noteSel; } };
+
+// ------------------------------------------------------------------ sing, I'll accompany
+// The microphone is read only while recording, analysed on this device and never stored or sent.
+const sing = { stream: null, node: null, src: null, sink: null, chunks: [], len: 0, sr: 48000, t0: 0, timer: 0, result: null, variant: 'pop' };
+const SING_MAX = 20;
+const NOTE_FA = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+function singMsg(text) { $('sing-msg').textContent = text; }
+function openSing() {
+  if (playing || starting) stop();
+  $('sing').hidden = false; $('sing-rec').focus();
+}
+function closeSing() {
+  singStop(false);
+  $('sing').hidden = true; $('sing-open').focus();
+}
+async function singStart() {
+  if (!navigator.mediaDevices?.getUserMedia) { singMsg('این مرورگر اجازهٔ دسترسی به میکروفون نمی‌دهد. در سافاری یا کروم تازه امتحان کن.'); return; }
+  if (playing || starting) stop();
+  initAudio();
+  $('sing-rec').disabled = true; singMsg('اجازهٔ میکروفون…');
+  try {
+    sing.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  } catch (e) {
+    $('sing-rec').disabled = false;
+    singMsg(e?.name === 'NotAllowedError' ? 'اجازهٔ میکروفون داده نشد. از تنظیمات مرورگر برای این سایت میکروفون را مجاز کن و دوباره بزن.' : 'میکروفون پیدا نشد یا در دسترس نیست.');
+    return;
+  }
+  if (ctx.state !== 'running') await ctx.resume();
+  sing.sr = ctx.sampleRate; sing.chunks = []; sing.len = 0; sing.result = null;
+  sing.src = ctx.createMediaStreamSource(sing.stream);
+  sing.node = ctx.createScriptProcessor(2048, 1, 1);
+  sing.sink = ctx.createGain(); sing.sink.gain.value = 0;
+  sing.node.onaudioprocess = e => {
+    const x = new Float32Array(e.inputBuffer.getChannelData(0));
+    sing.chunks.push(x); sing.len += x.length;
+    singLive(x);
+    if (sing.len / sing.sr >= SING_MAX) singStop(true);
+  };
+  sing.src.connect(sing.node); sing.node.connect(sing.sink); sing.sink.connect(ctx.destination);
+  sing.t0 = performance.now();
+  sing.timer = setInterval(() => { $('sing-time').textContent = clock((performance.now() - sing.t0) / 1000); }, 200);
+  $('sing-result').hidden = true;
+  $('sing-rec').disabled = false; $('sing-rec').setAttribute('aria-pressed', 'true');
+  $('sing-rec-label').textContent = 'تمام شد';
+  singMsg('بخوان… وقتی تمام شد دکمه را بزن.');
+}
+const clock = s => fa(Math.floor(s / 60)) + ':' + fa(Math.floor(s % 60)).padStart(2, '۰');
+function singLive(x) {
+  let r = 0; for (let i = 0; i < x.length; i++) r += x[i] * x[i];
+  r = Math.sqrt(r / x.length);
+  $('sing-level').style.width = Math.min(100, Math.round(Math.sqrt(r) * 220)) + '%';
+  const half = new Float32Array(x.length >> 1);
+  for (let i = 0; i < half.length; i++) half[i] = (x[2 * i] + x[2 * i + 1]) * 0.5;
+  const p = Listen.yin(half, sing.sr / 2);
+  if (p) { const m = Math.round(Listen.midiOfHz(p.f0)); $('sing-note').textContent = NOTE_FA[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+}
+function singStop(analyse) {
+  if (!sing.stream) return;
+  clearInterval(sing.timer);
+  try { sing.src.disconnect(); sing.node.disconnect(); sing.sink.disconnect(); } catch {}
+  sing.node.onaudioprocess = null;
+  for (const t of sing.stream.getTracks()) t.stop();
+  sing.stream = null;
+  $('sing-rec').setAttribute('aria-pressed', 'false'); $('sing-rec-label').textContent = 'شروع ضبط';
+  $('sing-level').style.width = '0';
+  if (!analyse) { singMsg(''); return; }
+  const all = new Float32Array(sing.len); let o = 0;
+  for (const c of sing.chunks) { all.set(c, o); o += c.length; }
+  sing.chunks = [];
+  singMsg('در حال شنیدن و پیدا کردن آکوردها…');
+  setTimeout(() => singAnalyse(all), 30);
+}
+function singAnalyse(samples) {
+  const meter = ['4/4', '3/4', '2/4'].includes(state.meter) ? state.meter : '4/4';
+  const { frames, hop } = Listen.track(samples, sing.sr);
+  const r = Listen.analyse(frames, meter, { hop });
+  if (r.error === 'silent') { singMsg('صدایی با نت مشخص نشنیدم. نزدیک‌تر به گوشی و کمی بلندتر بخوان.'); return; }
+  if (r.error === 'short') { singMsg('خیلی کوتاه بود. دست‌کم چهار نت و دو ثانیه بخوان.'); return; }
+  sing.result = { ...r, meter };
+  const k = r.key;
+  const sure = k.confidence > 0.45 ? '' : ' (حدسی)';
+  $('sing-facts').innerHTML = '';
+  for (const [label, value] of [['گام', `<bdi dir="ltr">${k.name}</bdi> ${k.mode === 'minor' ? 'مینور' : 'ماژور'}${sure}`], ['سرعت', fa(r.tempo.bpm)], ['میزان', fa(r.harm.bars) + ' × ' + `<bdi dir="ltr">${meter}</bdi>`], ['نت‌ها', fa(r.melody.length)]]) {
+    const s = document.createElement('span'); s.innerHTML = `${label}: <b>${value}</b>`; $('sing-facts').append(s);
+  }
+  if (Math.abs(r.tuning) >= 15) { const s = document.createElement('span'); s.textContent = `کوک صدا: ${fa(Math.abs(r.tuning))} سنت ${r.tuning < 0 ? 'پایین‌تر' : 'بالاتر'} (اصلاح شد)`; $('sing-facts').append(s); }
+  singShowVariant();
+  $('sing-result').hidden = false;
+  singMsg('یکی از سه هارمونی را انتخاب کن و «بچین و پخش کن» را بزن.');
+}
+function singShowVariant() {
+  for (const b of $('sing-vars').children) b.setAttribute('aria-checked', String(b.dataset.v === sing.variant));
+  const blocks = sing.result.harm[sing.variant];
+  $('sing-chords').textContent = blocks.map(b => Array(b.bars).fill(b.chord).join(' | ')).join(' | ');
+}
+$('sing-vars').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !sing.result) return;
+  sing.variant = b.dataset.v; singShowVariant();
+});
+$('sing-rec').addEventListener('click', () => { if (sing.stream) singStop(true); else singStart(); });
+$('sing-again').addEventListener('click', () => { $('sing-result').hidden = true; singStart(); });
+$('sing-apply').addEventListener('click', () => {
+  const r = sing.result; if (!r) return;
+  const blocks = r.harm[sing.variant];
+  commit(() => { state.blocks = blocks.map(b => ({ id: bid(), chord: b.chord, bars: b.bars })); state.sel = 0; },
+    `آکوردها از روی آواز تو چیده شد: ${r.key.name} ${r.key.mode === 'minor' ? 'مینور' : 'ماژور'}.`);
+  if (state.meter !== r.meter) { state.meter = r.meter; }
+  setBpm(r.tempo.bpm);
+  renderDock(); renderStaff();
+  if ($('sing-melody').checked) {
+    const { notes } = Listen.melodyToScore(r.melody, r.key, { barTicks: METERS[r.meter].barTicks });
+    scoreCommit({ ...state.score, notes }, 'ملودی تو روی حامل آمد؛ می‌توانی نت‌ها را اصلاح کنی.');
+    state.source = 'both'; renderNoteTools(); save();
+  } else if (state.source === 'melody') { state.source = 'chords'; renderNoteTools(); save(); }
+  $('sing').hidden = true;
+  openTab('chords');
+  togglePlay();
+});
+$('sing-open').addEventListener('click', openSing);
+$('sing-close').addEventListener('click', closeSing);
+$('sing').addEventListener('click', e => { if (e.target.id === 'sing') closeSing(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sing').hidden) closeSing(); });

@@ -96,6 +96,43 @@ is deterministic, with no randomness: Am | Am always gives statement then
 answer. Bass and inner voices use the soft layers, and the top line carries
 the phrase.
 
+## «بخوان، همراهی کنم» (sing, I'll accompany)
+
+The «🎤 بخوان» button in the chords panel opens a sheet. The user sings or hums
+a phrase of 4–20 seconds, and the app proposes chords for it.
+
+- **Privacy:** the microphone is open only while recording. The audio is
+  analysed in the page (`engine/listen.mjs`); it is not stored or sent anywhere.
+- **Pitch:** YIN on 1024-sample frames at half the device rate. A median filter
+  and an octave-glitch fold clean the track. The singer's overall tuning offset
+  is measured, corrected, and shown when it is 15 cents or more.
+- **Key:** Krumhansl–Kessler profiles, with extra weight on the first and last
+  notes. The key is marked «حدسی» when the top two candidates are close.
+- **Tempo:** an eighth-note grid fitted to the note onsets (56–132 BPM), with a
+  mild prior around 84.
+- **Harmony:** one chord per bar, chosen by Viterbi over diatonic functions
+  with weights for common pop moves. Three variants are offered:
+  - **ساده:** i iv V7 VI, or I IV V vi.
+  - **پاپ ایرانی:** adds III and VII, or ii and iii.
+  - **رنگی:** the pop path with sevenths.
+- **Apply:** «بچین و پخش کن» replaces the chords (undo works), sets the tempo,
+  and can put the sung melody on the staff with playback set to both.
+- **Limits:**
+  - one chord per bar;
+  - simple meters only (a compound meter is switched to 4/4);
+  - no modal or dastgah-specific harmony;
+  - a quiet room is needed.
+
+**Tests:**
+
+- Unit tests (`tests/engine.test.mjs`) use a synthetic, deliberately flat voice
+  (`tests/fixtures/voice.mjs`).
+- `node tests/e2e-sing.mjs` feeds that voice to Chromium as a fake
+  microphone. At the last run, 18/18 passed.
+- **Not tested:** a real human voice, and the microphone on a physical iPhone.
+  On iOS, opening the microphone can briefly change the audio route; the app
+  releases the microphone as soon as recording stops.
+
 ## Notation limits
 
 These are the notation limits; the app shows them in the «نت‌نویسی» tab.
@@ -142,7 +179,7 @@ ffmpeg.
 ## Tests
 
 Unit tests run with node. They cover the theory, arranger, statement/answer,
-score editing, MIDI round-trip and zip. At the last run, 13/13 passed.
+score editing, MIDI round-trip, zip and the listening engine. At the last run, 18/18 passed.
 
 ```bash
 node --test tests/engine.test.mjs

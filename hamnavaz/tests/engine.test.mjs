@@ -7,6 +7,8 @@ import * as S from '../engine/score.mjs';
 import { buildMidi, readMidi } from '../engine/midi.mjs';
 import { layerFor, damperTau, halfPedalTau } from '../engine/piano.mjs';
 import { crc32 } from '../engine/zip.mjs';
+import * as L from '../engine/listen.mjs';
+import { sing, PHRASE, midiOfName } from './fixtures/voice.mjs';
 
 const AAFE = [{ chord: 'Am', bars: 1 }, { chord: 'Am', bars: 1 }, { chord: 'F', bars: 1 }, { chord: 'E7', bars: 1 }];
 const pcs = ns => [...new Set(ns.map(n => n % 12))].sort((a, b) => a - b);
@@ -180,4 +182,57 @@ test('MIDI export: tempo, meter, note lengths and pedal are correct', () => {
 test('zip wrapper crc', () => {
   assert.equal(crc32(new TextEncoder().encode('hamnavaz')).toString(16), (crc32(new TextEncoder().encode('hamnavaz')) >>> 0).toString(16));
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+});
+
+test('listen: YIN finds the pitch of a sung tone (within its ±10 cent vibrato)', () => {
+  for (const name of ['E3', 'A4', 'E5']) {
+    const y = sing([[name, 2]], { cents: 0, lead: 0 });
+    const p = L.yin(y.subarray(9600, 9600 + 2048), 48000);
+    assert.ok(p, name);
+    assert.ok(Math.abs(L.midiOfHz(p.f0) - midiOfName(name)) < 0.15, name + ' ' + L.midiOfHz(p.f0));
+  }
+  assert.equal(L.yin(new Float32Array(2048), 48000), null, 'silence');
+});
+
+test('listen: a flat sung phrase gives its notes, key, tempo and a fitting harmonisation', () => {
+  const { frames, hop } = L.track(sing(), 48000);
+  const r = L.analyse(frames, '4/4', { hop });
+  assert.equal(r.error, undefined);
+  assert.deepEqual(r.notes.map(n => n.midi), PHRASE.map(([n]) => midiOfName(n)));
+  assert.ok(r.tuning < -15 && r.tuning > -45, 'tuning ' + r.tuning);
+  assert.equal(r.key.name + ' ' + r.key.mode, 'A minor');
+  assert.ok(Math.abs(r.tempo.bpm - 78) <= 2, 'bpm ' + r.tempo.bpm);
+  assert.equal(r.harm.bars, 4);
+  const flat = v => r.harm[v].flatMap(b => Array(b.bars).fill(b.chord));
+  assert.deepEqual(flat('simple'), ['Am', 'F', 'E7', 'Am']);
+  for (const v of ['simple', 'pop', 'colour']) {
+    const chords = flat(v);
+    assert.equal(chords.length, 4, v);
+    for (const c of chords) assert.ok(parseChord(c), v + ' ' + c);
+    assert.match(chords.at(-1), /^Am/, v + ' ends on the tonic');
+  }
+});
+
+test('listen: silence and very short singing are reported, not harmonised', () => {
+  assert.equal(L.analyse(L.track(new Float32Array(48000 * 3), 48000).frames).error, 'silent');
+  const short = L.track(sing([['A4', 1], ['C5', 1]], { bpm: 100 }), 48000);
+  assert.equal(L.analyse(short.frames, '4/4', { hop: short.hop }).error, 'short');
+});
+
+test('listen: the melody goes on the staff in range, spelled in the key, filling whole bars', () => {
+  const { frames, hop } = L.track(sing(), 48000);
+  const r = L.analyse(frames, '4/4', { hop });
+  const { notes } = L.melodyToScore(r.melody, r.key, { barTicks: 1920 });
+  const sounding = notes.filter(n => !n.rest);
+  assert.equal(sounding.length, PHRASE.length);
+  for (const n of sounding) assert.ok(n.step >= S.LOWEST_STEP && n.step <= S.HIGHEST_STEP);
+  assert.deepEqual(sounding.map(n => S.midiOf(n)), PHRASE.map(([n]) => midiOfName(n)));
+  assert.equal(S.totalTicks({ notes }) % 1920, 0);
+  // G# in A minor is written as a sharp, not A flat
+  assert.equal(sounding[13].acc, 1);
+});
+
+test('listen: the same singing always gives the same chords', () => {
+  const run = () => { const t = L.track(sing(PHRASE, { cents: 20, bpm: 92 }), 48000); return JSON.stringify(L.analyse(t.frames, '4/4', { hop: t.hop }).harm); };
+  assert.equal(run(), run());
 });
