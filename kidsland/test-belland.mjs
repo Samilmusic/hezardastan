@@ -66,20 +66,25 @@ const sources = await page.evaluate(() => {
 // key i, written MIDI m, sounds m+24; the nearest sample is retuned by at most ±3.5 semitones
 check('every key plays a sample, retuned by at most a minor third', sources.n === 11 && sources.rates.every(r => r > .81 && r < 1.23), sources.rates.join(' '));
 
-const lvl3 = await play(3, 'Math.floor(Math.random()*11)', { shotAt: 9000 });
-check('echo: every answer note lands with any key', lvl3.perfect + lvl3.landed === lvl3.n && lvl3.extra === 0, JSON.stringify(lvl3));
-check('echo: 25 answer notes over 12 bars (listen + answer)', lvl3.n === 25 && lvl3.bars === 12, `${lvl3.n} notes, ${lvl3.bars} bars`);
-check('echo: result saved', JSON.parse(lvl3.record)[3] === 100, lvl3.record);
-
-const lvl4 = await play(4, 'ev.keys[Math.floor(Math.random()*3)]', { shotAt: 13000 });
-check('train: strong beats on big bars, weak on small bars all count', lvl4.perfect + lvl4.landed === lvl4.n && lvl4.n === 36, JSON.stringify(lvl4));
-check('train: beat dots follow 2, 3 and 4 beats', lvl4.dots.includes('2') && lvl4.dots.includes('3') && lvl4.dots.includes('4'), lvl4.dots);
-
-const lvl4wrong = await play(4, 'ev.strong?9:1');
-check('train: swapped groups score nothing', lvl4wrong.perfect + lvl4wrong.landed === 0 && lvl4wrong.wrong === lvl4wrong.n, JSON.stringify(lvl4wrong));
-
-const lvl5 = await play(5, '3', { shotAt: 7000 });
-check('cards: 8 cards, every note counts', lvl5.perfect + lvl5.landed === lvl5.n && lvl5.bars === 8, JSON.stringify(lvl5));
+const expect = { 3: 34, 4: 52, 5: 49, 6: 30 };
+for (const [level, n] of Object.entries(expect)) {
+  const res = await play(Number(level), 'ev.key', { shotAt: level === '5' ? 6500 : 0 });
+  check(`song ${level}: ${n} falling notes, all land on the right key`, res.n === n && res.perfect + res.landed === n && res.extra === 0, JSON.stringify(res));
+}
+const backing = await page.evaluate(async () => {
+  let made = 0; const o = ctx.createOscillator.bind(ctx), b = ctx.createBufferSource.bind(ctx);
+  ctx.createOscillator = () => (made++, o()); ctx.createBufferSource = () => (made++, b());
+  document.querySelector('[data-level="5"]').click(); document.getElementById('start').click();
+  await new Promise(r => setTimeout(r, 400));
+  ctx.createOscillator = o; ctx.createBufferSource = b;
+  const info = { made, lane: !document.getElementById('lane').hidden, sheet: !document.getElementById('sheet').hidden, hands: !document.getElementById('hand-guide').hidden, chips: document.querySelectorAll('#lane .chip').length };
+  document.getElementById('stop').click(); return info;
+});
+check('song start schedules the band, guide melody and falling notes (no staff, no hand labels)', backing.made > 300 && backing.lane && !backing.sheet && !backing.hands && backing.chips === 49, JSON.stringify(backing));
+const wrong = await play(3, '(ev.key+3)%11');
+check('song: wrong keys score nothing', wrong.perfect + wrong.landed === 0, JSON.stringify(wrong));
+const records = await page.evaluate(() => [...document.querySelectorAll('[data-level]')].map(b => b.dataset.level + ':' + b.querySelector('small').textContent).join(' / '));
+check('records shown on the right buttons', /3:Hot Cross Buns · ۱۰۰٪/.test(records) && /6:Ode to Joy · ۱۰۰٪/.test(records), records);
 
 const lvl1 = await play(1, 'ev.key');
 check('existing level 2 (colour notes) still scores 100%', lvl1.perfect + lvl1.landed === lvl1.n && lvl1.n === 14, JSON.stringify(lvl1));
