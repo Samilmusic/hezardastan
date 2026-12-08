@@ -20,6 +20,8 @@ import json, os, subprocess, sys
 import numpy as np
 
 SRC, OUT = sys.argv[1], sys.argv[2]
+# Optional third argument: LAME VBR quality for the notes (default 2; the portal build uses 4 to fit the upload limit).
+NOTE_Q = int(sys.argv[3]) if len(sys.argv) > 3 else 2
 SR = 48000
 NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 # Positions sampled by Salamander (minor thirds) that cover MIDI 26..97.
@@ -101,7 +103,7 @@ def main():
             src = os.path.join(SRC, 'Samples', f'{name(midi)}v{layer}.flac')
             y, info = trim(decode(src), cap_for(midi))
             file = f'n{midi}-v{layer}.mp3'
-            encode(y, os.path.join(OUT, file), 2)
+            encode(y, os.path.join(OUT, file), NOTE_Q)
             manifest['notes'].append({'file': file, 'midi': midi, 'layer': layer, 'tuneCents': cents, **info})
         print('note', name(midi), flush=True)
     # Key-release string resonance (damper meeting the string), soft and loud sets.

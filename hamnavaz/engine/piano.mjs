@@ -12,9 +12,9 @@ const LAYERS = [ // [layer, lowest MIDI velocity, nominal velocity]
 ];
 const NO_DAMPER = 89; // the top strings of a grand have no dampers
 
-export function layerFor(vel) {
-  let pick = LAYERS[0];
-  for (const l of LAYERS) if (vel >= l[1]) pick = l;
+export function layerFor(vel, layers = LAYERS) {
+  let pick = layers[0];
+  for (const l of layers) if (vel >= l[1]) pick = l;
   return pick;
 }
 
@@ -50,6 +50,9 @@ export class GrandPiano {
     this.out.gain.value = 1;
     if (destination) this.out.connect(destination);
     const notes = manifest.notes;
+    // Only the layers this build ships (the portal build leaves out the forte layer to fit the server's limit).
+    const shipped = new Set(notes.map(n => n.layer));
+    this.layers = LAYERS.filter(l => shipped.has(l[0]));
     this.positions = [...new Set(notes.map(n => n.midi))].sort((a, b) => a - b);
     this.byKey = new Map(notes.map(n => [n.midi + ':' + n.layer, n]));
     this.res = new Map(manifest.resonance.map(r => [r.midi + ':' + r.set, r]));
@@ -98,7 +101,7 @@ export class GrandPiano {
     const need = new Set();
     for (const e of events) {
       const pos = this.nearest(e.midi);
-      need.add(this.byKey.get(pos + ':' + layerFor(e.vel)[0]).file);
+      need.add(this.byKey.get(pos + ':' + layerFor(e.vel, this.layers)[0]).file);
       const r = this.res.get(pos + ':' + (e.vel <= 44 ? 'soft' : 'loud'));
       if (r) need.add(r.file);
       const k = this.keys.get(pos);
@@ -151,11 +154,11 @@ export class GrandPiano {
   noteOn(midi, vel, time, duration) {
     const ctx = this.ctx;
     const pos = this.nearest(midi);
-    let [layer, , nominal] = layerFor(vel);
+    let [layer, , nominal] = layerFor(vel, this.layers);
     let info = this.byKey.get(pos + ':' + layer);
     let buf = info && this.decoded.get(info.file);
     if (!buf) { // fall back to any decoded layer of this pitch rather than drop the note
-      for (const l of LAYERS) {
+      for (const l of this.layers) {
         const alt = this.byKey.get(pos + ':' + l[0]);
         if (alt && this.decoded.get(alt.file)) { info = alt; buf = this.decoded.get(alt.file); nominal = l[2]; layer = l[0]; break; }
       }

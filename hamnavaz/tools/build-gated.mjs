@@ -1,9 +1,10 @@
 // Builds the academy-portal copy of Hamnavaz into the student-piano-looper edge function.
 // The portal gate (dist/piano-looper/student-gate.js) asks the function for 'bundle' ({html, css, js})
-// and for each asset by name. The samples are packed into six files, so a page load makes a handful of
-// requests instead of 191.
-// Usage: node tools/build-gated.mjs   (needs esbuild through npx)
-import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+// and for each asset by name. bundle.json and manifest.json ship inside the function; the samples are
+// packed into a few files that go in the private Storage bucket 'hamnavaz-samples' (server-bundled
+// functions are limited to about 5 MB), which the function reads with its service role.
+// Usage: node tools/build-gated.mjs [PACK_DIR]   (needs esbuild through npx; packs default to hamnavaz/portal-packs)
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -11,6 +12,9 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const out = path.resolve(root, '../supabase/functions/student-piano-looper/assets');
+const packDir = path.resolve(process.argv[2] || path.join(root, 'portal-packs'));
+if (existsSync(packDir)) rmSync(packDir, { recursive: true });
+mkdirSync(packDir, { recursive: true });
 if (existsSync(out)) rmSync(out, { recursive: true });
 mkdirSync(out, { recursive: true });
 
@@ -32,28 +36,33 @@ if (/<script/i.test(body)) throw new Error('unexpected script in body');
 
 writeFileSync(path.join(out, 'bundle.json'), JSON.stringify({ html: body, css, js }));
 
-// Samples: one pack per velocity layer, plus one for resonance, key release and pedal.
-const manifest = JSON.parse(readFileSync(path.join(root, 'samples/manifest.json'), 'utf8'));
+// SAMPLES: a sample folder made by prepare-samples.py (the portal build uses one encoded at note quality 4).
+const samples = process.env.SAMPLES ? path.resolve(process.env.SAMPLES) : path.join(root, 'samples');
+const manifest = JSON.parse(readFileSync(path.join(samples, 'manifest.json'), 'utf8'));
+// Packs of about 2.5 MB, ordered by layer so the soft layers arrive first.
+const order = [...manifest.notes.sort((x, y) => x.layer - y.layer || x.midi - y.midi).map(n => n.file),
+  ...[...manifest.resonance, ...manifest.hammer, ...manifest.pedal].map(x => x.file)];
 const groups = new Map();
-for (const n of manifest.notes) {
-  const k = 'pack-v' + n.layer + '.bin';
-  if (!groups.has(k)) groups.set(k, []);
-  groups.get(k).push(n.file);
+let current = [], size = 0;
+for (const f of order) {
+  const n = statSync(path.join(samples, f)).size;
+  if (current.length && size + n > 2_500_000) { groups.set('pack-' + groups.size + '.bin', current); current = []; size = 0; }
+  current.push(f); size += n;
 }
-groups.set('pack-extra.bin', [...manifest.resonance, ...manifest.hammer, ...manifest.pedal].map(x => x.file));
+if (current.length) groups.set('pack-' + groups.size + '.bin', current);
 manifest.packs = [];
 let total = 0;
 for (const [name, files] of groups) {
   const index = {}, parts = [];
   let off = 0;
   for (const f of files) {
-    const b = readFileSync(path.join(root, 'samples', f));
+    const b = readFileSync(path.join(samples, f));
     index[f] = [off, b.length]; parts.push(b); off += b.length;
   }
   const head = Buffer.from(JSON.stringify(index));
   const len = Buffer.alloc(4); len.writeUInt32LE(head.length);
   const pack = Buffer.concat([len, head, ...parts]);
-  writeFileSync(path.join(out, name), pack);
+  writeFileSync(path.join(packDir, name), pack);
   manifest.packs.push({ name, files });
   total += pack.length;
 }
