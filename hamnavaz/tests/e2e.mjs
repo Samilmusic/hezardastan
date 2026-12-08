@@ -225,7 +225,7 @@ for (const [name, w, h, mobile] of [['iPhone SE 1st gen 320x568', 320, 568, true
   // A/B sheet
   await page.click('#ab-open');
   const ab = await page.evaluate(async () => { const a = [...document.querySelectorAll('#ab-list audio')]; const ok = await Promise.all(a.map(x => fetch(x.src, { method: 'HEAD' }).then(r => r.ok))); return { n: a.length, ok: ok.every(Boolean) }; });
-  check('A/B comparison files are all present', ab.n === 9 && ab.ok, JSON.stringify(ab));
+  check('A/B comparison files are all present', ab.n === 10 && ab.ok, JSON.stringify(ab));
   check('Main flow: no page errors', !errors.length, errors.join(' | '));
   await context.close();
 }

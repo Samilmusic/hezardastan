@@ -946,6 +946,7 @@ const AB = [
   ['pedal-on', 'پدال کامل', 'تعویض پدال دقیقاً روی آکورد جدید'],
   ['style-6-8-pop', 'سبک: شش‌وهشت پاپ', '۱۰۴ BPM، نیم‌پدال'],
   ['style-vocal-response', 'سبک: جواب آواز', 'آکورد نرم، جواب کوتاه در انتهای میزان'],
+  ['style-sad-pop', 'سبک: Sad Pop (آرپژ شما)', '۸۰ BPM، پدال کامل؛ میزان دومِ همان آکورد فقط طنین'],
 ];
 $('ab-list').replaceChildren(...AB.map(([f, t, d]) => {
   const div = document.createElement('div'); div.className = 'ab-item';
