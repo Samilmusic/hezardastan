@@ -1,0 +1,77 @@
+{
+ "targetLUFS": -20,
+ "progression": "Am | Am | F | E7",
+ "bpm": 74,
+ "renders": {
+  "A-old-engine": {
+   "engine": "old",
+   "pattern": "ballad",
+   "pedal": "on",
+   "rawLUFS": -26.4,
+   "rawPeakDbfs": -10.5,
+   "gainDb": 6.4,
+   "finalLUFS": -20,
+   "finalPeakDbfs": -4.1
+  },
+  "B-new-grand": {
+   "engine": "new",
+   "pattern": "ballad",
+   "pedal": "on",
+   "rawLUFS": -22.8,
+   "rawPeakDbfs": -9.4,
+   "gainDb": 2.8,
+   "finalLUFS": -20,
+   "finalPeakDbfs": -6.6
+  },
+  "pedal-off": {
+   "engine": "new",
+   "pattern": "ballad",
+   "pedal": "off",
+   "rawLUFS": -22.9,
+   "rawPeakDbfs": -9.8,
+   "gainDb": 2.9,
+   "finalLUFS": -20,
+   "finalPeakDbfs": -6.9
+  },
+  "pedal-half": {
+   "engine": "new",
+   "pattern": "ballad",
+   "pedal": "half",
+   "rawLUFS": -22.9,
+   "rawPeakDbfs": -9.7,
+   "gainDb": 2.9,
+   "finalLUFS": -20,
+   "finalPeakDbfs": -6.8
+  },
+  "pedal-on": {
+   "engine": "new",
+   "pattern": "ballad",
+   "pedal": "on",
+   "rawLUFS": -22.8,
+   "rawPeakDbfs": -9.4,
+   "gainDb": 2.8,
+   "finalLUFS": -20,
+   "finalPeakDbfs": -6.6
+  },
+  "style-6-8-pop": {
+   "engine": "new",
+   "pattern": "sixeight",
+   "pedal": "half",
+   "rawLUFS": -18.1,
+   "rawPeakDbfs": -4.5,
+   "gainDb": -1.9,
+   "finalLUFS": -20,
+   "finalPeakDbfs": -6.4
+  },
+  "style-vocal-response": {
+   "engine": "new",
+   "pattern": "response",
+   "pedal": "on",
+   "rawLUFS": -23.6,
+   "rawPeakDbfs": -7.2,
+   "gainDb": 3.6,
+   "finalLUFS": -20,
+   "finalPeakDbfs": -3.6
+  }
+ }
+}

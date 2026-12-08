@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>A/B render harness</title>
+<script type="module">
+import { GrandPiano } from '../engine/piano.mjs';
+import { renderOffline, barContent } from '../engine/player.mjs';
+import { planBars } from '../engine/arranger.mjs';
+import { renderOld } from './old-engine.mjs';
+
+function wavBase64(buf) {
+  const ch = buf.numberOfChannels, len = buf.length, sr = buf.sampleRate;
+  const ab = new ArrayBuffer(44 + len * ch * 4), v = new DataView(ab);
+  const tag = (i, s) => { for (let j = 0; j < s.length; j++) v.setUint8(i + j, s.charCodeAt(j)); };
+  tag(0, 'RIFF'); v.setUint32(4, ab.byteLength - 8, true); tag(8, 'WAVE'); tag(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 3, true); v.setUint16(22, ch, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * ch * 4, true); v.setUint16(32, ch * 4, true); v.setUint16(34, 32, true); tag(36, 'data'); v.setUint32(40, len * ch * 4, true);
+  const data = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
+  let o = 44; for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++) { v.setFloat32(o, data[c][i], true); o += 4; }
+  let s = ''; const u = new Uint8Array(ab); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const manifest = await (await fetch('../samples/manifest.json')).json();
+const makePiano = async ctx => { const p = new GrandPiano(ctx, { base: '../samples/', manifest, destination: ctx.destination }); p.out.gain.value = 0.9; await p.fetchAll(); return p; };
+
+window.renderNew = async (state, tail = 6) => wavBase64(await renderOffline({ makePiano, state, tail }));
+window.renderOldSide = async (state, tail = 6) => {
+  const plan = planBars(state.blocks);
+  const bars = plan.map((b, i) => { const c = barContent(state, plan, i, null); return { seconds: c.seconds, changeAt: (b.changesNext && i < plan.length - 1) ? c.seconds : null, notes: c.notes }; });
+  return wavBase64(await renderOld(bars, './old-bank/', tail));
+};
+window.ready = true;
+</script>
