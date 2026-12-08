@@ -1,0 +1,6 @@
+# Only the settings the CLI needs to deploy student-piano-looper with its built assets.
+project_id = "azastzjxnzjaloxmnbfd"
+
+[functions.student-piano-looper]
+verify_jwt = true
+static_files = ["./functions/student-piano-looper/assets/*"]
