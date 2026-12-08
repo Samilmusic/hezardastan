@@ -15,6 +15,7 @@
     <div class="brand"><b>هم‌نواز</b><span>گرند پیانوی همراه</span></div>
     <div class="load" id="load" role="status" aria-live="polite"><i style="--p:0"></i><span>آماده‌سازی پیانو…</span></div>
     <button class="ab-open" id="ab-open" type="button">مقایسهٔ صدا A/B</button>
+    <button class="ab-open tasks-open" id="tasks-open" type="button" hidden aria-haspopup="dialog">📋 تمرین‌ها<i id="tasks-badge" hidden></i></button>
     <a class="ab-open back-portal" id="back-portal" href="/portal" hidden>بازگشت به پرتال</a>
   </header>
 
@@ -196,6 +197,25 @@
     <div class="sheet-head"><h2 id="ab-title">مقایسهٔ صدا</h2><button type="button" class="icon" id="ab-close">بستن</button></div>
     <p class="hint">همهٔ فایل‌ها با نت‌ها و زمان‌بندی یکسان ساخته و هم‌بلندی شده‌اند (−20 LUFS). <bdi dir="ltr">Am | Am | F | E7</bdi> · <bdi dir="ltr">74 BPM</bdi> · بیس آرام، Am دوم جوابِ Am اول، پایان با رهاشدن طبیعی صدا.</p>
     <div class="ab-list" id="ab-list"></div>
+  </div>
+</div>
+
+<div class="sheet" id="tasks" hidden role="dialog" aria-modal="true" aria-labelledby="tasks-title">
+  <div class="sheet-card">
+    <div class="sheet-head"><h2 id="tasks-title">تمرین‌ها</h2><button type="button" class="icon" id="tasks-close">بستن</button></div>
+    <p class="hint" id="tasks-msg" aria-live="polite"></p>
+    <form class="task-send" id="task-send" hidden>
+      <h3>فرستادن همین آکوردها برای هنرجو</h3>
+      <p class="task-now" id="task-now" dir="ltr"></p>
+      <label>عنوان<input id="task-title" maxlength="80" required placeholder="مثلاً: تمرین هفتهٔ اول – قطعهٔ بهار"></label>
+      <label>برای<select id="task-to"></select></label>
+      <label>یادداشت برای هنرجو<textarea id="task-note" maxlength="500" rows="2" placeholder="مثلاً: اول آهسته، بعد با سرعت پله‌ای تا ۹۰"></textarea></label>
+      <label class="task-check"><input type="checkbox" id="task-melody"> ملودی روی حامل هم فرستاده شود</label>
+      <label class="task-check"><input type="checkbox" id="task-practice" checked> تنظیمات «تمرین با ساز» هم فرستاده شود</label>
+      <button type="submit" class="add" id="task-submit">فرستادن</button>
+    </form>
+    <h3 id="tasks-list-title"></h3>
+    <div class="task-list" id="task-list"></div>
   </div>
 </div>
 

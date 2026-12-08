@@ -189,6 +189,28 @@ details.more button{min-height:40px;border-radius:10px;border:1px solid var(--li
 .ab-item span{display:block;font-size:12px;color:var(--muted)}
 .ab-item audio{width:100%;margin-top:6px;height:40px}
 
+/* assignments */
+.tasks-open{position:relative}
+.tasks-open i{position:absolute;top:-4px;inset-inline-end:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font:700 11px/18px Vazirmatn,sans-serif;font-style:normal;text-align:center;padding:0 4px}
+@media (max-width:420px){.top .tasks-open,.top .back-portal{padding-inline:9px;font-size:12px}}
+#tasks h3{font-size:15px;color:var(--gold2);margin:14px 0 6px}
+.task-send{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px;background:var(--panel2)}
+.task-send label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+.task-send input:not([type=checkbox]),.task-send select,.task-send textarea{background:var(--panel);border:1px solid var(--line2);border-radius:10px;min-height:42px;padding:6px 10px;font-size:16px;color:var(--ink)}
+.task-send label.task-check{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.task-send .add{min-height:46px;border-radius:12px;font-weight:700;background:var(--gold);color:#1b120b;border:1px solid var(--gold)}
+.task-now{margin:0;font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.task-list{display:flex;flex-direction:column;gap:10px}
+.task{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel2)}
+.task b{display:block;font-size:15px}
+.task small{display:block;color:var(--muted);font-size:12px;margin:2px 0 4px}
+.task p{margin:4px 0;font-size:14px}
+.task .chords{font-weight:700;direction:ltr;text-align:left;font-size:14px;color:var(--gold2);overflow-wrap:anywhere}
+.task .row{display:flex;gap:8px;margin-top:8px}
+.task .row button{min-height:42px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);padding:0 14px}
+.task .row .open{flex:1;background:var(--gold);color:#1b120b;border-color:var(--gold);font-weight:700}
+.task.new{border-color:var(--gold)}
+
 /* practice */
 details.practice{border:1px solid var(--line);border-radius:12px;padding:0 12px 8px;margin:8px 0;background:var(--panel)}
 details.practice[open]{border-color:#8a6a3e}

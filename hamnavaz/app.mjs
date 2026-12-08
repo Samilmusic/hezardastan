@@ -1201,3 +1201,151 @@ for (const [id, key] of [['pr-start', 'startPct'], ['pr-step', 'step'], ['pr-eve
   $(id).addEventListener('change', e => { state.practice[key] = Number(e.target.value); if (playing && key === 'startPct') rampReset(); practiceChanged(); });
 }
 renderPractice();
+
+// ------------------------------------------------------------------ assignments (academy portal only)
+// Teachers send the current arrangement to a student (or all of theirs); students open it to practise.
+// Requests go to the portal's student-piano-looper function, which checks the role on every call.
+const PORTAL_FN = 'https://azastzjxnzjaloxmnbfd.supabase.co', PORTAL_KEY = 'sb_publishable_BPYP79Lh70nWiwxExhRBvw_dRgVsed7';
+let portalAuth;
+async function portalCall(body) {
+  portalAuth ??= window.AcademyAuth?.createPortalAuth(PORTAL_FN, PORTAL_KEY);
+  const s = portalAuth && (await portalAuth.getSession()).data?.session;
+  if (!s) throw Object.assign(new Error('برای این کار دوباره وارد پرتال شو.'), { status: 401 });
+  const r = await fetch(PORTAL_FN + '/functions/v1/student-piano-looper', { method: 'POST', cache: 'no-store',
+    headers: { apikey: PORTAL_KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.message || 'ارتباط برقرار نشد؛ دوباره تلاش کن.'), { status: r.status });
+  return j;
+}
+// window.HamnavazPortal lets the portal page (or a test) provide the call; otherwise the app makes it.
+const portal = window.HamnavazPortal || (window.HamnavazAssets ? { call: portalCall } : null);
+const tasks = { ctx: null, items: [], busy: false };
+const SEEN = STORE + ':seen-assignments';
+const seenIds = () => { try { return new Set(JSON.parse(localStorage.getItem(SEEN) || '[]')); } catch { return new Set(); } };
+function markSeen(ids) { try { localStorage.setItem(SEEN, JSON.stringify([...new Set([...seenIds(), ...ids])].slice(-200))); } catch {} }
+const chordLine = a => a.blocks.map(b => b.bars > 1 ? `${b.chord}×${b.bars}` : b.chord).join(' | ');
+const faDate = iso => { try { return new Date(iso).toLocaleDateString('fa-IR', { month: 'long', day: 'numeric', timeZone: 'Asia/Tehran' }); } catch { return ''; } };
+function tasksMsg(t) { $('tasks-msg').textContent = t; }
+
+async function tasksLoad() {
+  if (!portal || tasks.busy) return;
+  tasks.busy = true;
+  try {
+    tasks.ctx ??= await portal.call({ action: 'assign-ctx' });
+    tasks.items = (await portal.call({ action: 'assign-list' })).items || [];
+    $('tasks-open').hidden = false;
+    const seen = seenIds(), fresh = tasks.ctx.mode === 'student' ? tasks.items.filter(i => !seen.has(i.id)).length : 0;
+    $('tasks-badge').hidden = !fresh; $('tasks-badge').textContent = fa(fresh);
+    if (!$('tasks').hidden) tasksRender();
+  } catch (e) {
+    if (!$('tasks').hidden) tasksMsg(e.message);
+  } finally { tasks.busy = false; }
+}
+function tasksRender() {
+  const staff = tasks.ctx?.mode === 'staff';
+  $('task-send').hidden = !staff;
+  $('tasks-title').textContent = staff ? 'تمرین برای هنرجوها' : 'تمرین‌های من';
+  if (staff) {
+    const p = playStateFor();
+    $('task-now').textContent = `${chordLine(p)} · ${p.bpm} BPM · ${PATTERNS[p.pattern]?.short || PATTERNS[p.pattern]?.label || ''}`;
+    const sel = $('task-to'), keep = sel.value;
+    const opts = [];
+    for (const t of tasks.ctx.ownTeachers) {
+      const n = tasks.ctx.students.filter(s => s.teacher_id === t.id).length;
+      opts.push([`all:${t.id}`, `همهٔ هنرجوهای ${tasks.ctx.ownTeachers.length > 1 || tasks.ctx.admin ? 'استاد ' + t.name : 'من'} (${fa(n)} نفر)`]);
+    }
+    for (const s of tasks.ctx.students) opts.push([s.id, `${s.name} — ${s.subject}${tasks.ctx.admin ? ' · استاد ' + s.teacher : ''}`]);
+    sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; }));
+    if (keep && opts.some(o => o[0] === keep)) sel.value = keep;
+    $('task-submit').disabled = !opts.length;
+    if (!opts.length) tasksMsg('هنرجوی فعالی برای فرستادن تمرین پیدا نشد.');
+    const hasMelody = state.score.notes.some(n => !n.rest);
+    $('task-melody').disabled = !hasMelody; if (!hasMelody) $('task-melody').checked = false;
+  }
+  $('tasks-list-title').textContent = staff ? 'فرستاده‌شده‌ها' : '';
+  const seen = seenIds(), list = $('task-list');
+  list.replaceChildren(...tasks.items.map(it => {
+    const d = document.createElement('div');
+    d.className = 'task' + (!staff && !seen.has(it.id) ? ' new' : '');
+    const b = document.createElement('b'); b.textContent = it.title;
+    const sm = document.createElement('small');
+    sm.textContent = [staff ? (it.student ? 'برای ' + it.student : 'برای همهٔ هنرجوهای استاد ' + it.teacher) : 'از استاد ' + it.teacher, faDate(it.created_at)].filter(Boolean).join(' · ');
+    const c = document.createElement('div'); c.className = 'chords';
+    c.textContent = chordLine(it.arrangement) + ` · ${it.arrangement.bpm} BPM`;
+    d.append(b, sm);
+    if (it.note) { const p = document.createElement('p'); p.textContent = it.note; d.append(p); }
+    d.append(c);
+    const row = document.createElement('div'); row.className = 'row';
+    const open = document.createElement('button'); open.type = 'button'; open.className = 'open'; open.textContent = staff ? 'باز کن' : 'باز کن و تمرین کن';
+    open.addEventListener('click', () => tasksApply(it));
+    row.append(open);
+    if (staff) {
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = 'حذف';
+      del.addEventListener('click', async () => {
+        if (!confirm(`«${it.title}» حذف شود؟ هنرجو دیگر آن را نمی‌بیند.`)) return;
+        try { await portal.call({ action: 'assign-delete', id: it.id }); tasksMsg('حذف شد.'); await tasksLoad(); } catch (e) { tasksMsg(e.message); }
+      });
+      row.append(del);
+    }
+    d.append(row);
+    return d;
+  }));
+  if (!tasks.items.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = staff ? 'هنوز تمرینی نفرستاده‌اید.' : 'هنوز تمرینی از استادت نیامده.'; list.append(p); }
+}
+// What gets sent: the arrangement the teacher hears now.
+function playStateFor() {
+  return { blocks: state.blocks.map(b => ({ chord: b.chord, bars: b.bars })), bpm: state.bpm, meter: state.meter, pattern: state.pattern,
+    sub: state.sub, dynamics: state.dynamics, pedal: state.pedal };
+}
+function tasksApply(it) {
+  const a = it.arrangement;
+  if (playing || starting) stop();
+  const blocks = a.blocks.filter(b => parseChord(b.chord));
+  if (!blocks.length) { tasksMsg('این تمرین آکورد معتبری ندارد.'); return; }
+  commit(() => { state.blocks = blocks.map(b => ({ id: bid(), chord: b.chord, bars: b.bars })); state.sel = 0; }, `تمرین «${it.title}» باز شد.`);
+  if (PATTERNS[a.pattern]) state.pattern = a.pattern;
+  if (METERS[a.meter]) state.meter = a.meter;
+  for (const k of ['sub', 'dynamics', 'pedal']) if (typeof a[k] === 'string') state[k] = a[k];
+  setBpm(a.bpm);
+  if (a.score?.notes?.length) { scoreCommit({ ...state.score, notes: a.score.notes.map(n => ({ ...n, id: S.newId() })) }, 'ملودی تمرین روی حامل آمد.'); }
+  state.source = a.score?.notes?.length ? a.source : 'chords';
+  if (a.practice) state.practice = { ...DEFAULT.practice, ...a.practice };
+  renderStyle(); renderDock(); renderStaff(); renderNoteTools(); renderPractice(); save();
+  markSeen([it.id]);
+  $('tasks-badge').hidden = true;
+  $('tasks').hidden = true;
+  openTab('chords');
+  if (a.practice?.range || a.practice?.ramp || a.practice?.countIn) $('practice').open = true;
+  hint('grid-hint', `«${it.title}» آماده است؛ Play را بزن.${it.note ? ' یادداشت استاد: ' + it.note : ''}`);
+}
+$('task-send').addEventListener('submit', async e => {
+  e.preventDefault();
+  const to = $('task-to').value, title = $('task-title').value.trim();
+  if (!title) { tasksMsg('یک عنوان برای تمرین بنویس.'); $('task-title').focus(); return; }
+  const arrangement = playStateFor();
+  if ($('task-melody').checked) { arrangement.source = state.source === 'chords' ? 'both' : state.source; arrangement.score = { notes: state.score.notes }; }
+  if ($('task-practice').checked) arrangement.practice = state.practice;
+  const body = { action: 'assign-save', title, note: $('task-note').value.trim(), arrangement };
+  if (to.startsWith('all:')) { body.student_id = null; body.teacher_id = to.slice(4); } else body.student_id = to;
+  $('task-submit').disabled = true; tasksMsg('در حال فرستادن…');
+  try {
+    await portal.call(body);
+    $('task-title').value = ''; $('task-note').value = '';
+    tasksMsg(`فرستاده شد: «${title}» برای ${$('task-to').selectedOptions[0]?.textContent || ''}.`);
+    await tasksLoad();
+  } catch (err) { tasksMsg(err.message); }
+  finally { $('task-submit').disabled = false; }
+});
+function tasksOpen() {
+  if (playing || starting) stop();
+  $('tasks').hidden = false; tasksMsg(tasks.ctx ? '' : 'در حال بارگیری…');
+  if (tasks.ctx) tasksRender();
+  tasksLoad().then(() => { if (tasks.ctx && !$('tasks').hidden) { tasksRender(); if ($('tasks-msg').textContent === 'در حال بارگیری…') tasksMsg(''); } });
+  $('tasks-close').focus();
+}
+const tasksClose = () => { $('tasks').hidden = true; $('tasks-open').focus(); };
+$('tasks-open').addEventListener('click', tasksOpen);
+$('tasks-close').addEventListener('click', tasksClose);
+$('tasks').addEventListener('click', e => { if (e.target.id === 'tasks') tasksClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('tasks').hidden) tasksClose(); });
+if (portal) { tasksLoad(); setInterval(() => { if (!document.hidden && $('tasks').hidden) tasksLoad(); }, 120000); }

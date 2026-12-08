@@ -114,6 +114,37 @@ Settings are saved with the arrangement. Tests:
   plays, the tempo climbs 100 → 110 → 120 → 130, and the settings survive a
   reload. At the last run, 10/10 passed.
 
+## Practice assignments (academy portal only)
+
+A teacher sends the arrangement they have open to one student or to all their
+students. A student opens it from «📋 تمرین‌ها» and gets its chords, tempo,
+style and practice settings in one tap. The earlier state can be restored with
+undo, and a badge counts unopened assignments.
+
+**Storage and access:**
+
+- The data lives in `public.hamnavaz_assignments` (`db/hamnavaz_assignments.sql`).
+- Row level security is on with no policies, and anon/authenticated have no
+  grants. Only the `student-piano-looper` function reads or writes the table,
+  using the service role.
+- The function checks the caller's role on every request:
+  - a teacher may send only to their own active students;
+  - an admin may send to any active student;
+  - a student sees only what was sent to their own active registrations, or to
+    all of their teacher's students;
+  - secretaries get nothing.
+- `sanitizeArrangement` keeps only known fields with bounded values.
+
+**Tests:**
+
+- `node --test tests/function.test.mjs` runs the real function code against an
+  in-memory fake of supabase-js. It covers the role gate, sending, listing,
+  deleting and size limits.
+- `node tests/e2e-assign.mjs` runs the teacher → student flow in Chromium with
+  the portal call replaced. At the last run, 19/19 passed.
+- Not tested here: a real portal login. Server logs are the check after
+  release.
+
 ## «بخوان، همراهی کنم» (sing, I'll accompany)
 
 The «🎤 بخوان» button in the chords panel opens a sheet. The user sings or hums
