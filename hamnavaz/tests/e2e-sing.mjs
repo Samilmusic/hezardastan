@@ -84,6 +84,11 @@ async function open(denied = false) {
   await page.tap('#sing-open'); await page.tap('#sing-rec');
   await page.waitForFunction(() => document.getElementById('sing-msg').textContent.includes('اجازه'), null, { timeout: 5000 });
   check('mic denied: clear message, nothing changed', (await page.evaluate(() => window.__hz.state.blocks.map(b => b.chord).join(' '))) === 'C', await page.textContent('#sing-msg'));
+  await page.setInputFiles('#sing-file', file);
+  await page.waitForSelector('#sing-result:not([hidden])', { timeout: 20000 });
+  await page.tap('#sing-vars [data-v=simple]');
+  const fromFile = await page.textContent('#sing-chords');
+  check('no mic: a recorded file gives the same chords', fromFile === 'Am | F | E7 | Am', fromFile);
   await page.keyboard.press('Escape');
   check('Escape closes the sheet', await page.isHidden('#sing'));
   check('no page errors (denied)', !errors.length, errors.join(' | '));

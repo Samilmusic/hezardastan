@@ -203,6 +203,10 @@ details.more button{min-height:40px;border-radius:10px;border:1px solid var(--li
 .sing-meter{flex:1;height:8px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
 .sing-meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .06s linear}
 #sing-time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sing-or{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted)}
+.sing-file{position:relative;display:inline-flex;align-items:center;min-height:40px;cursor:pointer;color:var(--ink)}
+.sing-file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.sing-file:focus-within{outline:2px solid var(--gold)}
 .sing-facts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
 .sing-facts span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:var(--panel2)}
 .sing-facts b{color:var(--gold2)}

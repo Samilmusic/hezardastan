@@ -997,7 +997,10 @@ async function singStart() {
     sing.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
   } catch (e) {
     $('sing-rec').disabled = false;
-    singMsg(e?.name === 'NotAllowedError' ? 'اجازهٔ میکروفون داده نشد. از تنظیمات مرورگر برای این سایت میکروفون را مجاز کن و دوباره بزن.' : 'میکروفون پیدا نشد یا در دسترس نیست.');
+    const framed = (() => { try { return window.top !== window; } catch { return true; } })();
+    singMsg(framed ? 'این صفحه داخل یک قاب (پیش‌نمایش) باز است و میزبانش اجازهٔ میکروفون نمی‌دهد. صدایت را با Voice Memos ضبط کن و «فایل صدا» را بزن، یا روی سایت امتحان کن.'
+      : e?.name === 'NotAllowedError' ? 'اجازهٔ میکروفون داده نشد. از تنظیمات مرورگر برای این سایت میکروفون را مجاز کن و دوباره بزن؛ یا صدایت را ضبط کن و «فایل صدا» را بزن.'
+      : 'میکروفون پیدا نشد یا در دسترس نیست. می‌توانی یک فایل صدا انتخاب کنی.');
     return;
   }
   if (ctx.state !== 'running') await ctx.resume();
@@ -1090,6 +1093,26 @@ $('sing-apply').addEventListener('click', () => {
   $('sing').hidden = true;
   openTab('chords');
   togglePlay();
+});
+// A recording made elsewhere (Voice Memos, WhatsApp voice, a file): decoded here, first 30 s used.
+$('sing-file').addEventListener('change', async e => {
+  const f = e.target.files?.[0]; e.target.value = '';
+  if (!f) return;
+  if (sing.stream) singStop(false);
+  if (f.size > 25e6) { singMsg('فایل خیلی بزرگ است؛ یک تکهٔ کوتاه (زیر ۳۰ ثانیه) بفرست.'); return; }
+  initAudio();
+  $('sing-result').hidden = true;
+  singMsg('در حال باز کردن فایل…');
+  try {
+    const buf = await new Promise((ok, fail) => { f.arrayBuffer().then(b => { const p = ctx.decodeAudioData(b, ok, fail); if (p?.then) p.then(ok, fail); }, fail); });
+    const n = Math.min(buf.length, Math.round(30 * buf.sampleRate)), mono = new Float32Array(n);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / buf.numberOfChannels; }
+    sing.sr = buf.sampleRate;
+    singMsg('در حال شنیدن و پیدا کردن آکوردها…');
+    setTimeout(() => singAnalyse(mono), 30);
+  } catch {
+    singMsg('این فایل باز نشد. یک فایل صوتی معمولی (m4a، mp3 یا wav) انتخاب کن.');
+  }
 });
 $('sing-open').addEventListener('click', openSing);
 $('sing-close').addEventListener('click', closeSing);

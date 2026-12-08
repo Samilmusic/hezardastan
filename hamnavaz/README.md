@@ -115,6 +115,9 @@ a phrase of 4–20 seconds, and the app proposes chords for it.
   - **ساده:** i iv V7 VI, or I IV V vi.
   - **پاپ ایرانی:** adds III and VII, or ii and iii.
   - **رنگی:** the pop path with sevenths.
+- **Without a microphone:** «فایل صدا» analyses a recording made elsewhere
+  (for example Voice Memos), using its first 30 seconds. This also covers pages
+  embedded in a frame that does not allow the microphone, such as the private preview.
 - **Apply:** «بچین و پخش کن» replaces the chords (undo works), sets the tempo,
   and can put the sung melody on the staff with playback set to both.
 - **Limits:**
@@ -128,7 +131,7 @@ a phrase of 4–20 seconds, and the app proposes chords for it.
 - Unit tests (`tests/engine.test.mjs`) use a synthetic, deliberately flat voice
   (`tests/fixtures/voice.mjs`).
 - `node tests/e2e-sing.mjs` feeds that voice to Chromium as a fake
-  microphone. At the last run, 18/18 passed.
+  microphone. At the last run, 19/19 passed (including analysis of a recorded file when the microphone is refused).
 - **Not tested:** a real human voice, and the microphone on a physical iPhone.
   On iOS, opening the microphone can briefly change the audio route; the app
   releases the microphone as soon as recording stops.
@@ -179,7 +182,7 @@ ffmpeg.
 ## Tests
 
 Unit tests run with node. They cover the theory, arranger, statement/answer,
-score editing, MIDI round-trip, zip and the listening engine. At the last run, 18/18 passed.
+score editing, MIDI round-trip, zip and the listening engine. At the last run, 19/19 passed (including analysis of a recorded file when the microphone is refused).
 
 ```bash
 node --test tests/engine.test.mjs
