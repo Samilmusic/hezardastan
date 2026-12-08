@@ -2,7 +2,7 @@
 (()=>{
  const previous=render;
  function entry(){
-  if(role!=='student'||!token||!['portal','journey'].includes(page))return;
+  if(!['student','teacher','admin'].includes(role)||!token||!['portal','journey','dashboard','schedule'].includes(page))return;
   const target=document.getElementById('content');
   if(!target||target.querySelector('[data-student-piano]'))return;
   const box=document.createElement('section');box.className='card';box.dataset.studentPiano='1';

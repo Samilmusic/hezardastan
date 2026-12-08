@@ -30,9 +30,15 @@ export function halfPedalTau(midi, value) {
 }
 
 export class GrandPiano {
-  constructor(ctx, { base = './samples/', manifest, destination } = {}) {
+  constructor(ctx, { base = './samples/', manifest, destination, source } = {}) {
     this.ctx = ctx;
     this.base = base;
+    // source(file, signal) -> ArrayBuffer; defaults to fetching base + file.
+    this.source = source || (async (f, signal) => {
+      const r = await fetch(this.base + f, { signal });
+      if (!r.ok) throw new Error('sample ' + f + ' ' + r.status);
+      return r.arrayBuffer();
+    });
     this.manifest = manifest;
     this.encoded = new Map();   // file -> ArrayBuffer (compressed, small)
     this.decoded = new Map();   // file -> AudioBuffer
@@ -65,9 +71,7 @@ export class GrandPiano {
     const worker = async () => {
       while (queue.length) {
         const f = queue.shift();
-        const r = await fetch(this.base + f, { signal });
-        if (!r.ok) throw new Error('sample ' + f + ' ' + r.status);
-        this.encoded.set(f, await r.arrayBuffer());
+        this.encoded.set(f, await this.source(f, signal));
         done++;
         onProgress?.(done / total);
       }

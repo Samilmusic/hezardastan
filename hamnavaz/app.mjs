@@ -91,11 +91,38 @@ function applyVolume() {
   master.gain.setTargetAtTime((state.volume / 100) * 1.15, ctx.currentTime, 0.03);
   roomSend.wet.gain.setTargetAtTime(state.room === 'room' ? 0.16 : 0, ctx.currentTime, 0.05);
 }
+// Pack: uint32 LE header length, JSON {file: [offset, length]}, then the files' bytes.
+function packSource(packs, get) {
+  const where = new Map(), loading = new Map();
+  for (const p of packs) for (const f of p.files) where.set(f, p.name);
+  const open = name => {
+    if (!loading.has(name)) loading.set(name, get(name).then(r => r.arrayBuffer()).then(buf => {
+      const n = new DataView(buf).getUint32(0, true);
+      const index = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+      return { buf, index, start: 4 + n };
+    }));
+    return loading.get(name);
+  };
+  return async f => {
+    const name = where.get(f);
+    if (!name) throw new Error('sample ' + f + ' not packed');
+    const { buf, index, start } = await open(name);
+    const [off, len] = index[f];
+    return buf.slice(start + off, start + off + len);
+  };
+}
 async function startLoading() {
   initAudio();
   try {
-    manifest = await (await fetch('./samples/manifest.json')).json();
-    piano = new GrandPiano(ctx, { base: './samples/', manifest });
+    const gated = window.HamnavazAssets;
+    if (gated) {
+      // Academy portal: the server checks the account, then sends the samples packed in a few files.
+      manifest = await (await gated.fetch('manifest.json')).json();
+      piano = new GrandPiano(ctx, { manifest, source: packSource(manifest.packs, name => gated.fetch(name)) });
+    } else {
+      manifest = await (await fetch('./samples/manifest.json')).json();
+      piano = new GrandPiano(ctx, { base: './samples/', manifest });
+    }
     piano.out.connect(master); piano.out.connect(roomSend.input);
     piano.pedalNoise = state.pnoise ? 1 : 0;
     player = new Player(piano, () => playState(), onVisual);
@@ -928,6 +955,7 @@ $('ab-list').replaceChildren(...AB.map(([f, t, d]) => {
   return div;
 }));
 $('ab-list').addEventListener('play', e => { if (playing) stop(); for (const a of $('ab-list').querySelectorAll('audio')) if (a !== e.target) a.pause(); }, true);
+if (window.HamnavazAssets) $('ab-open').hidden = true;
 $('ab-open').addEventListener('click', () => { $('ab').hidden = false; $('ab-close').focus(); });
 const closeAB = () => { $('ab').hidden = true; for (const a of $('ab-list').querySelectorAll('audio')) a.pause(); $('ab-open').focus(); };
 $('ab-close').addEventListener('click', closeAB);

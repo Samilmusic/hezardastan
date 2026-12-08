@@ -1,0 +1,37 @@
+// Hamnavaz for the academy portal. Nothing playable is sent until the account is checked:
+// admins and teachers (academy_staff) and students with an active (non-archived) class record.
+// Assets are built by `node hamnavaz/tools/build-gated.mjs` into ./assets and deployed as static files.
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.49.8';
+const origins=['https://avayehezardastan.com','https://www.avayehezardastan.com','https://avaye-hezardastan.sajjadalirezaie7.chatgpt.site'];
+const STAFF=new Set(['admin','teacher']);
+const types:Record<string,string>={'.json':'application/json','.bin':'application/octet-stream'};
+const allowed=/^(bundle|manifest\.json|pack-(v\d{1,2}|extra)\.bin|permit)$/;
+const read=(name:string)=>Deno.readFile(new URL('./assets/'+name,import.meta.url));
+Deno.serve(async req=>{
+ const origin=req.headers.get('origin')||'';
+ const cors={'Access-Control-Allow-Origin':origins.includes(origin)?origin:origins[0],'Access-Control-Allow-Headers':'apikey,content-type,authorization','Access-Control-Allow-Methods':'POST,OPTIONS','Vary':'Origin'};
+ const respond=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
+ if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
+ if(req.method!=='POST')return respond({message:'درخواست نامعتبر'},405);
+ try{
+  const raw=await req.text();if(raw.length>200)return respond({message:'درخواست نامعتبر'},413);
+  const name=String(JSON.parse(raw)?.asset??'');
+  if(!allowed.test(name))return respond({message:'یافت نشد'},404);
+  const token=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
+  if(!token)return respond({message:'ورود لازم است'},401);
+  const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:got,error}=await db.auth.getUser(token);
+  const user=got?.user;if(error||!user)return respond({message:'ورود لازم است'},401);
+  const {data:staff}=await db.from('academy_staff').select('role').eq('user_id',user.id).maybeSingle();
+  let ok=STAFF.has(String(staff?.role??''));
+  if(!ok){
+   const {data:rows}=await db.from('students').select('id').eq('user_id',user.id).is('archived_at',null).limit(1);
+   ok=!!rows?.length;
+  }
+  if(!ok)return respond({message:'این ابزار برای مدیر، استاد و هنرجوی فعال است'},403);
+  if(name==='permit')return respond({ok:true});
+  const file=name==='bundle'?'bundle.json':name;
+  const bytes=await read(file);
+  return new Response(bytes,{headers:{...cors,'Content-Type':types[file.slice(file.lastIndexOf('.'))],'Cache-Control':'private, no-store'}});
+ }catch{return respond({message:'خطا؛ دوباره تلاش کنید'},500)}
+});
