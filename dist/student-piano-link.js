@@ -1,14 +1,20 @@
-/* This link is decorative; authorisation belongs to the server. */
+/* Hamnavaz in the portal menu for admins, teachers and students. The menu item is only a link:
+   the server (student-piano-looper) decides who may open the instrument. */
 (()=>{
+ const roles=['student','teacher','admin'];
  const previous=render;
  function entry(){
-  if(!['student','teacher','admin'].includes(role)||!token||!['portal','journey','dashboard','schedule'].includes(page))return;
-  const target=document.getElementById('content');
-  if(!target||target.querySelector('[data-student-piano]'))return;
-  const box=document.createElement('section');box.className='card';box.dataset.studentPiano='1';
-  box.style.cssText='margin-block:10px;padding:14px;border:1px solid currentColor;border-radius:12px';
-  const a=document.createElement('a');a.href='/piano-looper/';a.textContent='🎹 هم‌نواز؛ تمرین آکورد و نت‌نویسی';a.style.cssText='display:inline-flex;align-items:center;min-height:44px;font-weight:800';
-  box.append(a);target.prepend(box);
+  const nav=document.getElementById('nav');
+  if(!nav)return;
+  const old=nav.querySelector('[data-hamnavaz]');
+  if(!roles.includes(role)||!token){old?.remove();return;}
+  if(old)return;
+  const b=document.createElement('button');b.type='button';b.dataset.hamnavaz='1';
+  const icon=document.createElement('em');icon.textContent='🎹';icon.setAttribute('aria-hidden','true');
+  b.append(icon,document.createTextNode('هم‌نواز (پیانو همراه)'));
+  b.title='گرند پیانوی همراه: آکورد، سبک و نت‌نویسی';
+  b.onclick=()=>{location.href='/piano-looper/';};
+  nav.append(b);
  }
  render=function(...args){const result=previous.apply(this,args);entry();return result;};
  entry();

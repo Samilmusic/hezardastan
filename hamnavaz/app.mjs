@@ -956,7 +956,7 @@ $('ab-list').replaceChildren(...AB.map(([f, t, d]) => {
   return div;
 }));
 $('ab-list').addEventListener('play', e => { if (playing) stop(); for (const a of $('ab-list').querySelectorAll('audio')) if (a !== e.target) a.pause(); }, true);
-if (window.HamnavazAssets) $('ab-open').hidden = true;
+if (window.HamnavazAssets) { $('ab-open').hidden = true; $('back-portal').hidden = false; }
 $('ab-open').addEventListener('click', () => { $('ab').hidden = false; $('ab-close').focus(); });
 const closeAB = () => { $('ab').hidden = true; for (const a of $('ab-list').querySelectorAll('audio')) a.pause(); $('ab-open').focus(); };
 $('ab-close').addEventListener('click', closeAB);
