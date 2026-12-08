@@ -22,12 +22,13 @@ Deno.serve(async req=>{
   const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:got,error}=await db.auth.getUser(token);
   const user=got?.user;if(error||!user)return respond({message:'ورود لازم است'},401);
-  const {data:staff}=await db.from('academy_staff').select('role').eq('user_id',user.id).maybeSingle();
-  let ok=STAFF.has(String(staff?.role??''));
-  if(!ok){
-   const {data:rows}=await db.from('students').select('id').eq('user_id',user.id).is('archived_at',null).limit(1);
-   ok=!!rows?.length;
-  }
+  const [staff,student]=await Promise.all([
+   db.from('academy_staff').select('role').eq('user_id',user.id),
+   db.from('students').select('id').eq('user_id',user.id).is('archived_at',null).limit(1)]);
+  if(staff.error||student.error)return respond({message:'ارتباط برقرار نشد'},503);
+  const roles=(staff.data??[]).map(x=>String(x.role)).filter(r=>r!=='student'); // academy_staff can also list students
+  // Admins and teachers; otherwise an active student who holds no other staff role (e.g. secretary).
+  const ok=roles.length?roles.some(r=>STAFF.has(r)):student.data.length>0;
   if(!ok)return respond({message:'این ابزار برای مدیر، استاد و هنرجوی فعال است'},403);
   if(name==='permit')return respond({ok:true});
   const file=name==='bundle'?'bundle.json':name;
