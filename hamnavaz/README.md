@@ -96,6 +96,24 @@ is deterministic, with no randomness: Am | Am always gives statement then
 answer. Bass and inner voices use the soft layers, and the top line carries
 the phrase.
 
+## «تمرین با ساز» (practice panel, chords tab)
+
+For students who play along on violin, guitar or Iranian instruments.
+
+- **Section loop:** repeats only blocks X to Y. The blocks in the range are
+  outlined in green.
+- **Gradual speed-up:** starts at 50–90% of the dock tempo and climbs by 2–10
+  BPM every 1–4 passes, up to the dock tempo, which stays the target. The panel
+  shows the current tempo while playing.
+- **Count-in:** one bar of metronome clicks before the first bar.
+
+Settings are saved with the arrangement. Tests:
+
+- `tests/engine.test.mjs` covers the bar range.
+- `node tests/e2e-practice.mjs` checks, in Chromium, that only the range
+  plays, the tempo climbs 100 → 110 → 120 → 130, and the settings survive a
+  reload. At the last run, 10/10 passed.
+
 ## «بخوان، همراهی کنم» (sing, I'll accompany)
 
 The «🎤 بخوان» button in the chords panel opens a sheet. The user sings or hums

@@ -7,6 +7,7 @@ import * as S from '../engine/score.mjs';
 import { buildMidi, readMidi } from '../engine/midi.mjs';
 import { layerFor, damperTau, halfPedalTau } from '../engine/piano.mjs';
 import { crc32 } from '../engine/zip.mjs';
+import { passBars } from '../engine/player.mjs';
 import * as L from '../engine/listen.mjs';
 import { sing, PHRASE, midiOfName } from './fixtures/voice.mjs';
 
@@ -235,4 +236,16 @@ test('listen: the melody goes on the staff in range, spelled in the key, filling
 test('listen: the same singing always gives the same chords', () => {
   const run = () => { const t = L.track(sing(PHRASE, { cents: 20, bpm: 92 }), 48000); return JSON.stringify(L.analyse(t.frames, '4/4', { hop: t.hop }).harm); };
   assert.equal(run(), run());
+});
+
+test('practice: a section range plays only those bars, keeping block positions', () => {
+  const blocks = [{ chord: 'Am', bars: 2 }, { chord: 'F', bars: 1 }, { chord: 'E7', bars: 1 }, { chord: 'Dm', bars: 2 }];
+  const all = passBars({ blocks, source: 'chords' });
+  assert.equal(all.n, 6);
+  const part = passBars({ blocks, source: 'chords', range: { from: 2, to: 3 } });
+  assert.equal(part.n, 2);
+  assert.deepEqual(part.plan.map(b => [b.label, b.blockIndex]), [['F', 1], ['E7', 2]]);
+  const melody = passBars({ blocks, source: 'score', meter: '4/4', score: S.fromText('A4:w B4:w C5:w D5:w E5:w F5:w'), range: { from: 1, to: 2 } });
+  assert.equal(melody.n, 2);
+  assert.equal(melody.melody[0].events[0].midi, 71);
 });

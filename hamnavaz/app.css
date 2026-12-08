@@ -189,6 +189,17 @@ details.more button{min-height:40px;border-radius:10px;border:1px solid var(--li
 .ab-item span{display:block;font-size:12px;color:var(--muted)}
 .ab-item audio{width:100%;margin-top:6px;height:40px}
 
+/* practice */
+details.practice{border:1px solid var(--line);border-radius:12px;padding:0 12px 8px;margin:8px 0;background:var(--panel)}
+details.practice[open]{border-color:#8a6a3e}
+details.practice summary{color:var(--gold2);font-weight:700}
+details.practice summary span{color:var(--muted);font-weight:400;margin-inline-start:4px}
+details.practice label.pr-line{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin-top:8px}
+.pr-line input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold)}
+.pr-pick{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+details.practice select:disabled{opacity:.4}
+.block.in-range{box-shadow:0 0 0 2px var(--ok) inset}
+
 /* sing, I'll accompany */
 .sing-open{color:var(--gold2);border-color:#8a6a3e;white-space:nowrap}
 .sing-rec{display:flex;align-items:center;gap:12px;margin-top:12px}

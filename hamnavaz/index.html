@@ -81,6 +81,19 @@
         <button class="icon" id="undo" type="button" disabled aria-label="برگرداندن آخرین تغییر">↶ برگردان</button>
       </div>
       <div class="grid" id="grid" dir="ltr" role="list" aria-label="ترتیب آکوردها، از چپ به راست"></div>
+      <details class="more practice" id="practice">
+        <summary>🎯 تمرین با ساز: <span id="practice-sum">خاموش</span></summary>
+        <label class="pr-line"><input type="checkbox" id="pr-range"> فقط این بخش تکرار شود:
+          <span class="pr-pick">از <select id="pr-from" aria-label="از بلوک"></select> تا <select id="pr-to" aria-label="تا بلوک"></select></span></label>
+        <label class="pr-line"><input type="checkbox" id="pr-ramp"> سرعت پله‌ای (آهسته شروع کن، کم‌کم تند شو)</label>
+        <div class="row pr-ramp">
+          <label>شروع از<select id="pr-start"><option value="50">٪۵۰</option><option value="60">٪۶۰</option><option value="70">٪۷۰</option><option value="80">٪۸۰</option><option value="90">٪۹۰</option></select></label>
+          <label>هر بار تندتر<select id="pr-step"><option value="2">۲ تا</option><option value="4">۴ تا</option><option value="6">۶ تا</option><option value="10">۱۰ تا</option></select></label>
+          <label>بعد از<select id="pr-every"><option value="1">۱ دور</option><option value="2">۲ دور</option><option value="3">۳ دور</option><option value="4">۴ دور</option></select></label>
+        </div>
+        <label class="pr-line"><input type="checkbox" id="pr-count"> یک میزان شمارش (تیک مترونوم) قبل از شروع</label>
+        <p class="hint" id="practice-status" aria-live="polite"></p>
+      </details>
       <div class="editor" id="editor">
         <div class="quick" id="quick" dir="ltr" aria-label="آکوردهای گام برای افزودن سریع"></div>
         <div class="roots" id="roots" dir="ltr" role="group" aria-label="نت پایه"></div>

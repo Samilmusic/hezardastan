@@ -23,6 +23,7 @@ const DEFAULT = {
   pattern: 'ballad', meter: '4/4', bpm: 74, sub: 'auto', dynamics: 'medium', pedal: 'on', room: 'close', volume: 80,
   loop: true, click: false, pnoise: true, source: 'chords', scoreWithChords: true, tonic: 'A', mode: 'minor', prog: 'pop',
   sel: 0, dur: 'q', dot: false, acc: 0, tab: 'chords',
+  practice: { range: false, from: 0, to: 0, ramp: false, startPct: 70, step: 4, every: 2, countIn: false },
 };
 function load() {
   try {
@@ -33,6 +34,7 @@ function load() {
       if (!st.score?.notes) st.score = DEFAULT.score;
       if (!PATTERNS[st.pattern]) st.pattern = 'ballad';
       if (!METERS[st.meter]) st.meter = '4/4';
+      st.practice = { ...DEFAULT.practice, ...(raw.practice || {}) };
       return st;
     }
   } catch { /* private mode or bad data: start fresh */ }
@@ -127,6 +129,7 @@ async function startLoading() {
     piano.out.connect(master); piano.out.connect(roomSend.input);
     piano.pedalNoise = state.pnoise ? 1 : 0;
     player = new Player(piano, () => playState(), onVisual);
+    player.onPass = onPass;
     await piano.fetchAll(p => setLoad(p, 'آماده‌سازی پیانو ' + fa(Math.round(p * 100)) + '٪'));
     await piano.prepare(player.allEvents(playState()));
     loaded = true;
@@ -142,11 +145,36 @@ loadPromise = startLoading();
 loadPromise.catch(() => {});
 
 function playState() {
+  const pr = state.practice;
   return {
-    blocks: state.blocks, score: state.score, meter: state.meter, bpm: state.bpm, sub: state.sub, pattern: state.pattern,
-    dynamics: state.dynamics, pedal: state.pedal, loop: state.loop, click: state.click,
+    blocks: state.blocks, score: state.score, meter: state.meter, bpm: ramp.on ? ramp.bpm : state.bpm, sub: state.sub, pattern: state.pattern,
+    dynamics: state.dynamics, pedal: state.pedal, loop: state.loop || pr.ramp, click: state.click,
     source: state.source === 'chords' ? 'chords' : 'score', scoreWithChords: state.source === 'both',
+    range: pr.range ? practiceBars() : null, countIn: pr.countIn,
   };
+}
+// The practice range is chosen in blocks; the player counts bars.
+function practiceBars() {
+  const pr = state.practice, n = state.blocks.length;
+  if (!n) return null;
+  const a = Math.min(pr.from, pr.to, n - 1), b = Math.min(Math.max(pr.from, pr.to), n - 1);
+  let bar = 0, from = 0, to = 0;
+  state.blocks.forEach((blk, i) => { if (i === a) from = bar; bar += blk.bars; if (i === b) to = bar - 1; });
+  return { from, to };
+}
+// Gradual speed-up: starts at startPct of the dock tempo and climbs by `step` every `every` passes.
+const ramp = { on: false, bpm: 0, pass: 0 };
+function rampReset() {
+  const pr = state.practice;
+  ramp.on = pr.ramp; ramp.pass = 0;
+  ramp.bpm = Math.max(30, Math.round(state.bpm * pr.startPct / 100));
+  renderPracticeStatus();
+}
+function onPass(pass) {
+  ramp.pass = pass;
+  const pr = state.practice;
+  if (ramp.on && pass % pr.every === 0 && ramp.bpm < state.bpm) ramp.bpm = Math.min(state.bpm, ramp.bpm + pr.step);
+  renderPracticeStatus();
 }
 function unlock() {
   initAudio();
@@ -167,6 +195,7 @@ async function togglePlay() {
     await loadPromise;
     if (!starting) return;
     if (ctx.state !== 'running') await ctx.resume();
+    rampReset();
     await player.start();
     playing = true;
     playBtn.classList.add('on');
@@ -184,6 +213,7 @@ function stop() {
   playBtn.classList.remove('on'); playBtn.setAttribute('aria-label', 'پخش');
   visQ.length = 0; lights.length = 0;
   clearPlayingMarks();
+  renderPracticeStatus();
 }
 playBtn.addEventListener('click', togglePlay);
 document.addEventListener('keydown', e => {
@@ -349,6 +379,7 @@ function afterChordChange(message) {
   renderEditor();
   if (message) hint('grid-hint', message);
   $('undo').disabled = !undoStack.length;
+  renderPractice();
   if (!playing) showIdleMonitor();
   if (player && (playing || starting)) player.replan();
   save();
@@ -972,7 +1003,7 @@ let resizeT;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (!$('p-score').hidden) renderStaff(); }, 120); });
 
 // test hook (read-only view of state plus the player)
-window.__hz = { state, get playing() { return playing; }, get loaded() { return loaded; }, get ctx() { return ctx; }, get piano() { return piano; }, planBars: () => planBars(state.blocks), moveBlock, selectNote: i => { noteSel = i; renderStaff(); renderNoteTools(); }, get noteSel() { return noteSel; } };
+window.__hz = { state, get playing() { return playing; }, get ramp() { return { ...ramp }; }, get loaded() { return loaded; }, get ctx() { return ctx; }, get piano() { return piano; }, planBars: () => planBars(state.blocks), moveBlock, selectNote: i => { noteSel = i; renderStaff(); renderNoteTools(); }, get noteSel() { return noteSel; } };
 
 // ------------------------------------------------------------------ sing, I'll accompany
 // The microphone is read only while recording, analysed on this device and never stored or sent.
@@ -1118,3 +1149,55 @@ $('sing-open').addEventListener('click', openSing);
 $('sing-close').addEventListener('click', closeSing);
 $('sing').addEventListener('click', e => { if (e.target.id === 'sing') closeSing(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sing').hidden) closeSing(); });
+
+// ------------------------------------------------------------------ practice: section loop, speed-up, count-in
+function renderPractice() {
+  const pr = state.practice, n = state.blocks.length;
+  pr.from = Math.max(0, Math.min(pr.from, n - 1)); pr.to = Math.max(0, Math.min(pr.to, n - 1));
+  for (const id of ['pr-from', 'pr-to']) {
+    const sel = $(id), v = id === 'pr-from' ? pr.from : pr.to;
+    sel.replaceChildren(...state.blocks.map((b, i) => { const o = document.createElement('option'); o.value = i; o.textContent = fa(i + 1) + ' · ' + b.chord; return o; }));
+    sel.value = String(v); sel.disabled = !pr.range || !n;
+  }
+  $('pr-range').checked = pr.range; $('pr-ramp').checked = pr.ramp; $('pr-count').checked = pr.countIn;
+  $('pr-start').value = String(pr.startPct); $('pr-step').value = String(pr.step); $('pr-every').value = String(pr.every);
+  for (const id of ['pr-start', 'pr-step', 'pr-every']) $(id).disabled = !pr.ramp;
+  gridEl.querySelectorAll('.block[data-i]').forEach(el => {
+    const i = Number(el.dataset.i), a = Math.min(pr.from, pr.to), b = Math.max(pr.from, pr.to);
+    el.classList.toggle('in-range', pr.range && i >= a && i <= b);
+  });
+  $('practice-sum').textContent = [pr.range && 'تکرار بخش', pr.ramp && 'سرعت پله‌ای', pr.countIn && 'شمارش'].filter(Boolean).join(' · ') || 'خاموش';
+  renderPracticeStatus();
+}
+function renderPracticeStatus() {
+  const pr = state.practice;
+  let t = '';
+  if (pr.ramp) {
+    const start = Math.max(30, Math.round(state.bpm * pr.startPct / 100));
+    t = playing || starting
+      ? (ramp.bpm >= state.bpm ? `به سرعت هدف رسیدی: ${fa(state.bpm)} — آفرین!` : `سرعت الان ${fa(ramp.bpm)} از ${fa(state.bpm)} · دور ${fa(ramp.pass + 1)}`)
+      : `از ${fa(start)} شروع می‌شود و هر ${fa(pr.every)} دور ${fa(pr.step)} تا بالا می‌رود تا ${fa(state.bpm)} (سرعت پایین صفحه).`;
+  }
+  if (pr.range && state.blocks.length) {
+    const r = practiceBars();
+    t = (t ? t + ' ' : '') + `فقط میزان ${fa(r.from + 1)} تا ${fa(r.to + 1)} تکرار می‌شود.`;
+  }
+  $('practice-status').textContent = t;
+}
+function practiceChanged() {
+  save(); renderPractice();
+  if (player && (playing || starting)) { if (!state.practice.ramp) ramp.on = false; player.replan(); }
+}
+$('pr-range').addEventListener('change', e => {
+  const pr = state.practice; pr.range = e.target.checked;
+  if (pr.range && pr.from === pr.to && state.blocks.length > 1) { pr.from = state.sel; pr.to = Math.min(state.blocks.length - 1, state.sel + 1); }
+  practiceChanged();
+});
+$('pr-from').addEventListener('change', e => { state.practice.from = Number(e.target.value); practiceChanged(); });
+$('pr-to').addEventListener('change', e => { state.practice.to = Number(e.target.value); practiceChanged(); });
+$('pr-ramp').addEventListener('change', e => { state.practice.ramp = e.target.checked; if (playing) rampReset(); practiceChanged(); });
+$('pr-count').addEventListener('change', e => { state.practice.countIn = e.target.checked; practiceChanged(); });
+for (const [id, key] of [['pr-start', 'startPct'], ['pr-step', 'step'], ['pr-every', 'every']]) {
+  $(id).addEventListener('change', e => { state.practice[key] = Number(e.target.value); if (playing && key === 'startPct') rampReset(); practiceChanged(); });
+}
+renderPractice();

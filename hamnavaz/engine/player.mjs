@@ -50,6 +50,18 @@ export function scheduleBar(piano, content, t0) {
   for (const nt of content.notes) piano.noteOn(nt.midi, nt.vel, t0 + nt.t, nt.dur);
 }
 
+// The bars one pass plays: the whole arrangement, or the practice range (bar indices, inclusive).
+export function passBars(state) {
+  let plan = planBars(state.blocks);
+  let melody = state.source === 'score' ? scoreBars(state.score, state.meter) : null;
+  const r = state.range;
+  if (r && r.to >= r.from) {
+    if (plan.length) plan = plan.slice(Math.min(r.from, plan.length - 1), Math.min(r.to, plan.length - 1) + 1);
+    if (melody?.length > r.from) melody = melody.slice(r.from, r.to + 1);
+  }
+  return { plan, melody, n: state.source === 'score' && melody?.length ? melody.length : plan.length };
+}
+
 export class Player {
   constructor(piano, getState, onVisual) {
     this.piano = piano;
@@ -59,9 +71,7 @@ export class Player {
   }
 
   allEvents(state) {
-    const plan = planBars(state.blocks);
-    const melody = state.source === 'score' ? scoreBars(state.score, state.meter) : null;
-    const n = state.source === 'score' && melody?.length ? melody.length : plan.length;
+    const { plan, melody, n } = passBars(state);
     const notes = [];
     for (let i = 0; i < n; i++) notes.push(...barContent(state, plan, i, melody).notes.map(x => ({ midi: x.midi, vel: x.vel })));
     return notes;
@@ -76,14 +86,19 @@ export class Player {
     this.bar = 0;
     this.nextAt = ctx.currentTime + 0.12;
     this.visual = [];
+    // count-in: one bar of clicks at the tempo the first pass will play
+    if (state.countIn) {
+      const c = barContent(state, this.plan, 0, this.melody);
+      if (c.seconds > 0) { this.click(this.nextAt, c); this.nextAt += c.seconds; }
+    }
     this.timer = setInterval(() => this.pump(), 25);
     this.pump();
   }
 
   replan() {
     const state = this.getState();
-    this.plan = planBars(state.blocks);
-    this.melody = state.source === 'score' ? scoreBars(state.score, state.meter) : null;
+    const p = passBars(state);
+    this.plan = p.plan; this.melody = p.melody; this.passLength = p.n;
     // decode anything new (e.g. a chord added while playing) in the background
     this.piano.prepare(this.allEvents(state)).catch(() => {});
   }
@@ -99,7 +114,12 @@ export class Player {
       while (this.nextAt < ctx.currentTime && c.seconds > 0) { this.nextAt += c.seconds; this.bar++; }
     }
     while (this.nextAt < horizon) {
-      const c = barContent(state, this.plan, this.bar, this.melody);
+      // a new pass begins: let the app change the tempo (gradual speed-up) before it is scheduled
+      if (this.bar > 0 && this.passLength && this.bar % this.passLength === 0 && this.passHooked !== this.bar) {
+        this.passHooked = this.bar;
+        this.onPass?.(this.bar / this.passLength);
+      }
+      const c = barContent(this.onPass ? this.getState() : state, this.plan, this.bar, this.melody);
       if (!c.info) { this.stop(); return; }
       if (!state.loop && this.bar >= c.info.of) { this.finish(); return; }
       scheduleBar(this.piano, c, this.nextAt);
