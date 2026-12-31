@@ -256,6 +256,7 @@ const panel=document.createElement('dialog');panel.id='hz-offline-panel';documen
 let painting=null;
 function paint(){
  if(painting)return;painting=Promise.resolve().then(async()=>{painting=null;
+  const bar=document.querySelector('.portal-topbar > div'),refresh=document.getElementById('portal-refresh');if(bar&&pill.parentNode!==bar)bar.insertBefore(pill,refresh&&refresh.parentNode===bar?refresh:bar.firstChild);
   const show=staff()&&!!uid;
   if(!show){pill.hidden=true;return;}
   pill.hidden=false;
