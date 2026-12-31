@@ -42,3 +42,5 @@ For days when the academy has no internet. Turned on per device, on one front-de
 
 `node tests/offline-sync.e2e.mjs`: headless Chromium, fake Supabase endpoints. Covers queueing, opening with the
 browser fully offline, ordered sync, a lost server answer, a conflict and logout. Browser simulation only.
+
+The switch is in the portal's top bar («⇅ حالت آفلاین», next to «↻ به‌روزرسانی») and in the manager overview's header.
