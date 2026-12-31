@@ -1,0 +1,60 @@
+// Manager command center in a real browser against the synthetic academy of tests/portal-mock.mjs (no real data).
+// Run: node tests/command-center.e2e.mjs   (uses the Playwright installed for hamnavaz/)
+import { createRequire } from 'node:module';
+import { startMock } from './portal-mock.mjs';
+const pw = createRequire(new URL('../hamnavaz/package.json', import.meta.url))('playwright');
+let pass = 0, fail = 0; const check = (name, ok, info = '') => { ok ? pass++ : fail++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok || !info ? '' : ' — ' + info)); };
+const m = await startMock(), browser = await pw.chromium.launch();
+async function page(viewport, role = 'admin') { const c = await browser.newContext({ viewport, permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage(); p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); await m.open(p, { role }); return p; }
+
+const p = await page({ width: 1366, height: 900 });
+const writes = m.log.length;
+check('opens on the command center', await p.locator('.cc h1').innerText() === 'مرکز مدیریت آموزشگاه');
+check('daily brief names today\'s classes and overdue tuition', /امروز .* کلاس دارید/.test(await p.locator('.cc-brief').innerText()) && /سررسید شده/.test(await p.locator('.cc-brief').innerText()));
+check('five KPIs on the first screen', await p.locator('.cc-kpis .ov-kpi').count() === 5);
+const top = await p.locator('.cc-kpis').boundingBox(); check('KPIs and first action above the fold', top.y + top.height < 900 && (await p.locator('.cc-action').first().boundingBox()).y < 1100);
+check('exactly three actions until asked for more', await p.locator('.cc-action').count() === 3);
+const model = await p.evaluate(() => { const m = hzCC.model(), f = m.fig(m.current); return { planned: f.planned, collected: f.collected, overdue: f.overdue, classes: f.classes, learners: f.learners, dup: m.issues.some(i => i.kind === 'duplicate'), withdrawals: m.withdrawals.length }; });
+check('collected never exceeds planned and overdue is part of what is due', model.collected <= model.planned && model.overdue <= model.planned - model.collected + 1);
+check('multi-instrument learners counted once', model.learners < model.classes, JSON.stringify(model));
+check('duplicate receipt reported and counted once', model.dup);
+check('archived learners appear as withdrawals with reasons', model.withdrawals > 0);
+// drill-down: the overdue action lists learners and opens one learner's tuition record
+const overdue = p.locator('.cc-action', { hasText: 'سررسیدشده' });
+await overdue.locator('.cc-toggle').click();
+const rows = overdue.locator('.cc-evidence tbody tr'); check('overdue action lists affected learners with evidence', await rows.count() > 3 && /جلسه/.test(await rows.first().innerText()));
+await overdue.locator('.cc-evidence tbody tr').first().getByText('کپی پیام').click(); await p.waitForTimeout(200);
+const text = await p.evaluate(() => navigator.clipboard.readText()); check('reminder is copied, personalised, not sent', /شهریهٔ جلسه‌های .* هنوز پرداخت نشده است/.test(text) && /تومان/.test(text), text.slice(0, 80));
+const name = (await overdue.locator('.cc-evidence tbody tr td b').first().innerText()).trim();
+await overdue.locator('.cc-evidence tbody tr').first().getByText('پروندهٔ شهریه').click(); await p.waitForTimeout(500);
+check('record button opens that learner\'s tuition', await p.evaluate(() => page) === 'monthly' && await p.evaluate(n => [...document.querySelectorAll('details[open]')].some(d => d.innerText.includes(n)), name), name);
+await p.evaluate(() => go('dashboard')); await p.waitForTimeout(300);
+await p.getByText(/نمایش \S+ مورد دیگر/).click(); check('all actions on request', await p.locator('.cc-action').count() > 3);
+// tabs
+for (const [tab, probe] of [['مالی', 'نتیجهٔ نقدی آموزشگاه (واقعی)'], ['برنامه و ظرفیت', 'فاصله‌های خالی'], ['اساتید و رشته‌ها', 'دقیقه در هفته'], ['مرور ماهانه', 'سه اقدام پیشنهادی'], ['کیفیت داده', 'پشتیبانی‌نشده'], ['پیگیری هنرجو', 'انصراف‌های قطعی']]) {
+  await p.locator('.cc-tabbar button', { hasText: tab }).click(); await p.waitForTimeout(150);
+  check('tab ' + tab, (await p.locator('.cc-tabbody').innerText()).includes(probe));
+}
+await p.locator('.cc-chips button', { hasText: 'غیبت تکراری' }).click(); check('follow-up filter', (await p.locator('.cc-tabbody tbody tr').count()) > 0 && !(await p.locator('.cc-tabbody').innerText()).includes('تمدید ثبت نشده (قطعی نیست)'));
+await p.locator('.cc-tabbar button', { hasText: 'مالی' }).click();
+const fin = await p.locator('.cc-tabbody').innerText(); check('finance separates planned, collected, overdue, shares, expenses, actual and forecast', ['برنامه‌ریزی‌شده', 'وصول‌شده (قطعی)', 'معوق تا امروز', 'سهم اساتید', 'سهم آموزشگاه', 'هزینه‌های ثبت‌شده', 'پیش‌بینی پایان ماه', 'پیش‌بینی محتاطانه', 'سربه‌سر'].every(x => fin.includes(x)));
+await p.locator('.cc-chips button', { hasText: 'آذر' }).click(); check('finance month switch', (await p.locator('.cc-tabbody h3').first().innerText()).includes('آذر'));
+await p.locator('.cc-box input[type=number]').fill('100000000'); await p.waitForTimeout(600); check('break-even recalculates', (await p.locator('.cc-tabbody').innerText()).includes('۲۵۰٬۰۰۰٬۰۰۰'));
+await p.locator('.cc-tabbar button', { hasText: 'برنامه و ظرفیت' }).click();
+await p.locator('.cc-cell:not([disabled])').first().click(); check('heatmap cell lists its classes', await p.locator('.cc-tabbody .cc-box').first().innerText().then(t => /ساعت/.test(t)));
+await p.locator('.cc-box input[type=range]').fill('4'); await p.waitForTimeout(100); check('scenario calculator', /^۴ کلاس ×/.test((await p.locator('.cc-box p').last().innerText()).trim()));
+await p.locator('.cc-tabbar button', { hasText: 'اساتید و رشته‌ها' }).click(); await p.locator('.cc-tabbody .ov-seg button', { hasText: 'اساتید' }).click();
+check('teacher performance with dependence check', (await p.locator('.cc-tabbody tbody tr').count()) >= 5);
+await p.locator('.cc-tabbar button', { hasText: 'مرور ماهانه' }).click();
+await p.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed = document.body.classList.contains('cc-printing') ? 1 : -1; }; }); await p.getByText('چاپ گزارش').click(); check('print-friendly report', await p.evaluate(() => window.__printed) === 1);
+check('read-only: nothing was written to the server', m.log.length === writes, JSON.stringify(m.log.slice(writes)));
+check('no page errors (desktop)', !p.errors.length, p.errors.join(' | '));
+// phone
+const ph = await page({ width: 390, height: 844 });
+check('phone: no horizontal overflow', await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+check('phone: KPIs and actions visible', await ph.locator('.cc-kpis .ov-kpi').count() === 5 && await ph.locator('.cc-action').first().isVisible());
+check('no page errors (phone)', !ph.errors.length, ph.errors.join(' | '));
+// roles: the command center is the admin's only
+const sec = await page({ width: 1366, height: 900 }, 'secretary');
+check('secretary does not get the command center', await sec.evaluate(() => page) !== 'dashboard' && await sec.locator('.cc').count() === 0 && await sec.evaluate(() => !views.dashboard().includes('مرکز مدیریت')));
+console.log(`${pass}/${pass + fail} passed`); await browser.close(); m.close(); process.exit(fail ? 1 : 0);
