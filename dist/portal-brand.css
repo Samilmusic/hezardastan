@@ -90,3 +90,15 @@ button.primary:hover{filter:brightness(1.07)}
 .ov .daily-attendance,.ov>section.card{margin:0}
 @media(max-width:1180px){.ov-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-main{grid-template-columns:1fr}}
 @media(max-width:620px){.ov-head{padding:18px}.ov-head h1{font-size:22px}.ov-actions{width:100%}.ov-actions button{flex:1 1 auto}.ov-kpis{gap:10px}.ov-kpi{padding:13px}.ov-kpi strong{font-size:21px}.ov-tips li{grid-template-columns:34px 1fr}.ov-tips li button{grid-column:2;justify-self:start}.ov-card{padding:15px}}
+
+/* parts drawn by scripts (SVG presentation attributes and inline styles), which the generated theme cannot reach */
+#finance-gold stop:first-child{stop-color:#b8566c}#finance-gold stop[offset="1"]{stop-color:#6a1a2c}
+#finance-sage stop:first-child{stop-color:#d6c9cd}#finance-sage stop[offset="1"]{stop-color:#8e7d83}
+.finance-ring{stroke:var(--bd)}.finance-board circle[stroke="#ede7db"]{stroke:#f1e6e8}.finance-board line[stroke="#e9e1d2"]{stroke:#efe5e7}
+.finance-chart-legend i,.finance-track i{background:var(--bd)}
+.finance-chart-legend .finance-expense-dot,.finance-metric.expense .finance-track i{background:#8e7d83}
+.finance-metric.expense b{color:#6f5f64}
+.finance-net{background:var(--bd-tint)!important}.finance-net strong{color:var(--bd)!important}.finance-net.negative strong{color:#a12626!important}
+.review-extra-course,fieldset[style*="c6ad78"]{border-color:var(--bd-line)!important}
+.ov-head .ov-eyebrow{color:#f4c9d2}
+.finance-board circle[stroke="#6e9687"]{stroke:#8e7d83}
