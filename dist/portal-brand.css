@@ -1,5 +1,5 @@
 /* Burgundy brand layer for the portal and the manager overview (loaded last). */
-:root{--bd:#7a1f33;--bd-deep:#4f1220;--bd-mid:#94304a;--bd-tint:#f8eef0;--bd-line:#ead3d8;--ink:#2f1b20;--ink-2:#6f5a5e;--gold:#b98a42;--ok:#2f6b55;--warn:#a5641b}
+:root{--bd:#7a1f33;--bd-deep:#4f1220;--bd-mid:#94304a;--bd-tint:#f7f0f1;--bd-line:#e6d6d9;--ink:#2b2527;--ink-2:#6b6264;--gold:#b98a42;--ok:#2f6b55;--warn:#a5641b}
 
 /* shell */
 .brand h2{color:var(--bd-deep)}
@@ -23,14 +23,13 @@ button.primary:hover{filter:brightness(1.07)}
 
 /* overview */
 .ov{display:grid;gap:18px;color:var(--ink)}
-.ov-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:22px 24px;border-radius:20px;background:radial-gradient(120% 140% at 0% 0%,#a23a52 0%,var(--bd) 45%,var(--bd-deep) 100%);color:#fff;box-shadow:0 14px 34px #4f122030}
-.ov-head h1{margin:2px 0 6px;font-size:26px;color:#fff}
-.ov-head p{margin:0;color:#f3dfe3;font-size:14px}
-.ov-head .ov-eyebrow{color:#f0c98f}
+.ov-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:20px 24px;border-radius:18px;background:#fff;border:1px solid #ece8e5;border-inline-start:4px solid var(--bd);box-shadow:0 4px 14px #2f1b200a}
+.ov-head h1{margin:2px 0 6px;font-size:25px;color:var(--ink)}
+.ov-head p{margin:0;color:var(--ink-2);font-size:14px}
 .ov-actions{display:flex;gap:8px;flex-wrap:wrap}
-.ov-actions button{border-radius:12px;padding:10px 14px;border:1px solid #ffffff40;background:#ffffff1a;color:#fff;font-weight:600}
-.ov-actions button:hover{background:#ffffff2e}
-.ov-actions button.primary{background:#fff;color:var(--bd);border-color:#fff;box-shadow:none}
+.ov-actions button{border-radius:12px;padding:10px 14px;border:1px solid #e4dfdb;background:#fff;color:var(--ink);font-weight:600}
+.ov-actions button:hover{background:#f7f5f3}
+.ov-actions button.primary{background:var(--bd);border-color:var(--bd);color:#fff;box-shadow:none}.ov-actions button.primary:hover{background:var(--bd-deep)}
 .ov-eyebrow{display:block;font-size:12px;font-weight:700;letter-spacing:.2px;color:var(--bd)}
 .ov-months{display:flex;gap:6px;flex-wrap:wrap}
 .ov-months button{border-radius:999px;padding:6px 14px;border:1px solid var(--bd-line);background:#fff;color:var(--ink-2);font-size:13px}
@@ -100,5 +99,17 @@ button.primary:hover{filter:brightness(1.07)}
 .finance-metric.expense b{color:#6f5f64}
 .finance-net{background:var(--bd-tint)!important}.finance-net strong{color:var(--bd)!important}.finance-net.negative strong{color:#a12626!important}
 .review-extra-course,fieldset[style*="c6ad78"]{border-color:var(--bd-line)!important}
-.ov-head .ov-eyebrow{color:#f4c9d2}
 .finance-board circle[stroke="#6e9687"]{stroke:#8e7d83}
+
+/* calmer surfaces: burgundy is for accents only */
+.ov-kpi,.ov-card{border-color:#ece8e5;box-shadow:0 4px 14px #2b25270a}
+.ov-kpi.lead{background:#fff;border-color:#ece8e5;box-shadow:inset 0 3px 0 var(--bd),0 4px 14px #2b25270a}
+.ov-tips li{border-color:#efebe8;background:#fff}
+.ov-tip-icon{background:#f4f1ef!important}
+.tone-money,.tone-risk,.tone-grow,.tone-info{border-inline-start-width:1px!important;border-inline-start-color:#efebe8!important}
+.ov-bar i{background:#ece6e7}
+.ov-rank-n{background:#f4f1ef;color:var(--ink-2)}
+nav button.active{background:#f7f2f3;box-shadow:inset -3px 0 0 var(--bd)}
+/* attendance grid: the many "present" buttons are dark ink, not a wall of burgundy */
+.daily-attendance button.primary,.attendance-present{background:#3a3234!important;border-color:#3a3234!important;box-shadow:none!important;color:#fff!important}
+.daily-attendance button.primary:disabled{background:#cfc9ca!important;border-color:#cfc9ca!important}

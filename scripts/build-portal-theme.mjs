@@ -5,8 +5,8 @@
 // for every rule that sets a warm (walnut, brass, parchment) or green/teal colour, writes the same rule again with the
 // colour moved onto the burgundy hue at the same lightness. So light stays light, dark stays dark and contrast is kept;
 // only the hue family changes. Neutral greys and reds (errors) are left alone.
-//   · light surfaces (cream, parchment) become a near-neutral warm white with only a trace of rose
-//   · mid and dark colours (buttons, accents, text) take the burgundy hue with their chroma kept in a burgundy range
+//   · light surfaces, hairlines and text become a quiet warm neutral (stone), so burgundy is never the background
+//   · mid accents become a muted rose-grey; buttons and strong accents take real burgundy
 // portal.html loads the result after every page stylesheet and before portal-brand.css (hand-written, wins last).
 // Only the final value of each selector/property/media is converted, so a later rule that removes a colour still wins.
 // Run: node scripts/build-portal-theme.mjs   (--check: fail if dist/portal-theme.css is out of date)
@@ -34,20 +34,21 @@ function parse(tok) { let h = tok.slice(1); if (h.length <= 4) h = [...h].map(c 
   return { rgb: [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1 }; }
 const hex = (rgb, a = 1) => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('') + (a < 0.999 ? Math.round(a * 255).toString(16).padStart(2, '0') : '');
 
-const BURGUNDY = toLch(parse('#7a1f33').rgb), HUE = BURGUNDY[2];
+const BURGUNDY = toLch(parse('#7a1f33').rgb), HUE = BURGUNDY[2], STONE = toLch(parse('#8a8178').rgb)[2];
 const deg = h => ((h * 180 / Math.PI) + 360) % 360;
 // walnut, brass, parchment (~35°–115° in OKLCH) and sage/teal (~130°–220°). Reds (<35° or >330°) and blues stay.
 const moves = h => { const d = deg(h); return d >= 35 && d <= 220; };
 export function burgundy(tok, role = 'paint') {
   const { rgb, a } = parse(tok), [L, C, h] = toLch(rgb);
   if (C < 0.006 || !moves(h)) return tok;
-  let C2;
-  if (L >= 0.93) C2 = Math.min(C * 0.45, 0.012);              // page and card surfaces: warm white, a trace of rose
-  else if (L >= 0.8) C2 = Math.min(C * 0.7, 0.035);           // tinted panels, hairlines
-  else if (L >= 0.6) C2 = Math.min(Math.max(C, 0.05), 0.085); // mid accents (brass, sage) → muted rose
-  else if (role === 'text') C2 = Math.min(Math.max(C * 1.2, 0.045), 0.08); // body text → burgundy ink, calm
-  else C2 = Math.min(Math.max(C * 1.6, 0.1), 0.135);          // buttons and dark accents → burgundy
-  return hex(fromLch(L, C2, HUE), a);
+  // Burgundy is the accent, not the paint: surfaces, hairlines and text become a quiet warm neutral (stone) and only
+  // strong colours (buttons, active states, key figures) take real burgundy chroma.
+  let C2, H2 = HUE;
+  if (L >= 0.8) { C2 = Math.min(C * 0.3, 0.006); H2 = STONE; }                          // page, cards, panels, hairlines
+  else if (role === 'text') { C2 = Math.min(C * 0.5, 0.02); H2 = STONE; }               // body text → warm charcoal
+  else if (L >= 0.6) { C2 = Math.min(Math.max(C * 0.6, 0.025), 0.045); }                // mid accents → muted rose-grey
+  else C2 = Math.min(Math.max(C * 1.6, 0.1), 0.13);                                     // buttons and strong accents → burgundy
+  return hex(fromLch(L, C2, H2), a);
 }
 
 // ---------------------------------------------------------------- a small CSS reader
