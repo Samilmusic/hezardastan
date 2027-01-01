@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const code=fs.readFileSync('dist/sw.js','utf8');
 const origin='https://academy.example', html=fs.readFileSync('dist/portal.html','utf8');
-const old=html.replace('portal-brand.css?v=20270109','portal-brand.css?v=20261231').replace('portal-insights.js?v=20270108','portal-insights.js?v=20261231').replace('offline-sync.js?v=20270110','offline-sync.js?v=20270107');
+const brandRef=/portal-brand\.css\?v=[^"']+/;const old=html.replace(brandRef,'portal-brand.css?v=20261231').replace(/portal-insights\.js\?v=[^"']+/,'portal-insights.js?v=20261231').replace(/offline-sync\.js\?v=[^"']+/,'offline-sync.js?v=20270107');
 const urls=h=>[...h.matchAll(/(?:<script src|<link rel="stylesheet" href)="([^"]+)"/g)].map(m=>new URL(m[1],origin).href);
 const page=origin+'/portal', cacheName='hz-portal-shell-v1';
 function harness(){
@@ -45,7 +45,7 @@ test('failed download or incorrect MIME does not replace the previous complete s
 });
 test('a quota failure preserves the active snapshot, and explicit clear removes only portal caches',async()=>{
  const h=harness(),w=h.start();assert.equal(await w.message({type:'offline-shell',urls:urls(old)}),true);
- await h.caches.open('unrelated-cache');h.network.html=html;h.network.quota='portal-brand.css?v=20270109';
+ await h.caches.open('unrelated-cache');h.network.html=html;h.network.quota=html.match(brandRef)[0];
  assert.equal(await w.message({type:'offline-shell',urls:urls(old)}),false);
  h.network.online=false;let w2=h.start();assert.equal(await (await w2.request(page,'navigate')).text(),old);
  await w2.message({type:'offline-clear'});assert.equal(await h.caches.has(cacheName),false);assert.equal(await h.caches.has('unrelated-cache'),true);
@@ -59,7 +59,7 @@ test('missing resource on disk invalidates readiness, not just local marker',asy
 
 test('release changing during asset downloads leaves prior snapshot active',async()=>{
  const h=harness(),w=h.start();assert.equal(await w.message({type:'offline-shell',urls:[]}),true);
- h.network.html=html;h.network.changeDuring=html.replace('portal-brand.css?v=20270109','portal-brand.css?v=20270111');
+ h.network.html=html;h.network.changeDuring=html.replace(brandRef,'portal-brand.css?v=next-release');
  assert.equal(await w.message({type:'offline-shell',urls:[]}),false);
  h.network.online=false;assert.equal(await (await h.start().request(page,'navigate')).text(),old);
 });
