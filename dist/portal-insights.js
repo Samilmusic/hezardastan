@@ -6,9 +6,22 @@ if(typeof views==='undefined'||!views.dashboard||typeof AcademyAnalytics==='unde
 const legacyDashboard=views.dashboard;
 const S={tab:'follow',month:null,perfBy:'subject',followKind:'all',open:null,showAll:false,heat:null,scenario:{subject:null,n:2},breakEven:null,trend:'paid',animated:false};
 const fa=n=>typeof money==='function'?money(Math.round(n)):Math.round(n).toLocaleString('fa-IR');
-const T=n=>fa(n)+' تومان';
+// Dashboard privacy: visual masking only, never changes the model or permissions.
+const MASK='••••••';
+let moneyAll=false;
+const moneyOverrides=new Map();
+const visibleMoney=k=>moneyOverrides.has(k)?moneyOverrides.get(k):moneyAll;
+const rawT=n=>fa(n)+' تومان';
+const T=n=>(moneyAll?fa(n):MASK)+' تومان';
+function resetMoney(){moneyAll=false;moneyOverrides.clear();}
+const eyeSvg=shown=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${shown?'<path d="M2 2l20 20M10.6 10.6a2 2 0 0 0 2.8 2.8M6.7 6.7C4 8.2 2 12 2 12s3.6 6 10 6c1.7 0 3.2-.4 4.5-1.1M10 6.2c.6-.1 1.3-.2 2-.2 6.4 0 10 6 10 6s-.8 1.4-2.2 2.8"/>':'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/>'}</svg>`;
+const eyeButton=(key,label,shown)=>`<button type="button" class="cc-eye" data-cc-eye="${key}" aria-label="${shown?'مخفی‌کردن':'نمایش'} ${label}" aria-pressed="${shown}" onclick="hzCC.moneyToggle('${key}',this)">${eyeSvg(shown)}</button>`;
+const moneyValue=(n,key,label,compact=false)=>`<span class="cc-private-value"><bdi dir="ltr" class="${visibleMoney(key)?'':'cc-masked'}">${visibleMoney(key)?(compact?rawShort(n):fa(n)):MASK}</bdi><small>تومان</small>${eyeButton(key,label,visibleMoney(key))}</span>`;
+const anyMoney=()=>moneyAll||[...moneyOverrides.values()].some(Boolean);
+const allEye=()=>`<button class="cc-eye-all" type="button" data-cc-eye="all" aria-pressed="${anyMoney()}" onclick="hzCC.moneyToggle('all',this)">${eyeSvg(anyMoney())}<span>${anyMoney()?'مخفی‌کردن همه':'نمایش همه ارقام مالی'}</span></button>`;
 const safe=s=>typeof esc==='function'?esc(s):String(s??'');
-const short=n=>{n=Math.round(n||0);const a=Math.abs(n),sign=n<0?'−':'';if(a>=1e9)return sign+fa(Math.round(a/1e8)/10)+' میلیارد';if(a>=1e6)return sign+fa(Math.round(a/1e5)/10)+' میلیون';if(a>=1e3)return sign+fa(Math.round(a/1e3))+' هزار';return sign+fa(a)};
+const rawShort=n=>{n=Math.round(n||0);const a=Math.abs(n),sign=n<0?'−':'';if(a>=1e9)return sign+fa(Math.round(a/1e8)/10)+' میلیارد';if(a>=1e6)return sign+fa(Math.round(a/1e5)/10)+' میلیون';if(a>=1e3)return sign+fa(Math.round(a/1e3))+' هزار';return sign+fa(a)};
+const short=n=>moneyAll?rawShort(n):MASK;
 const pct=x=>x==null?'—':fa(Math.round(x*100))+'٪';
 const MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const ml=k=>{if(!k)return '';const [y,m]=k.split('/');return MONTHS[Number(m)-1]+' '+Number(y).toLocaleString('fa-IR',{useGrouping:false})};
@@ -32,7 +45,7 @@ function build(){
 
 // ---------------------------------------------------------------- actions: why, who, impact, next step
 const REMIND={
- overdue:(x)=>`سلام. شهریهٔ جلسه‌های ${x.days.map(showDay).join('، ')} کلاس ${x.subject} (استاد ${x.teacherName}) برای ${x.name} هنوز پرداخت نشده است؛ مبلغ ${T(x.amount)}. لطفاً از طریق پرتال یا دفتر آموزشگاه پرداخت کنید. سپاس، آموزشگاه آوای هزاردستان`,
+ overdue:(x)=>`سلام. شهریهٔ جلسه‌های ${x.days.map(showDay).join('، ')} کلاس ${x.subject} (استاد ${x.teacherName}) برای ${x.name} هنوز پرداخت نشده است؛ مبلغ ${rawT(x.amount)}. لطفاً از طریق پرتال یا دفتر آموزشگاه پرداخت کنید. سپاس، آموزشگاه آوای هزاردستان`,
  renewal:(x)=>`سلام. شهریهٔ ماه جدید کلاس ${x.subject} (استاد ${x.teacherName}) برای ${x.name} هنوز ثبت نشده است. برای حفظ روز و ساعت کلاس، لطفاً با دفتر آموزشگاه هماهنگ کنید. سپاس، آموزشگاه آوای هزاردستان`,
  'last-paid':(x)=>`سلام. جلسهٔ ${showDay(x.day)} آخرین جلسهٔ پرداخت‌شدهٔ کلاس ${x.subject} ${x.name} است. برای ادامهٔ کلاس، لطفاً شهریهٔ جلسه‌های بعد را پرداخت کنید. سپاس، آموزشگاه آوای هزاردستان`,
  absence:(x)=>`سلام. ${x.name} در جلسه‌های اخیر کلاس ${x.subject} غایب بوده است. اگر مشکلی هست، خوشحال می‌شویم کمک کنیم یا زمان کلاس را تغییر دهیم. آموزشگاه آوای هزاردستان`
@@ -112,12 +125,12 @@ function tabFinance(m){
  <div><h3 class="cc-sub">چرا شهریه نسبت به ${ml(m.prevKey(k))} تغییر کرد؟</h3><table class="cc-fin">
  ${line(ml(m.prevKey(k)),T(b.from))}${line('کلاس‌های جدید',(b.newClasses>=0?'+':'')+T(b.newClasses),fa(b.newCount)+' کلاس')}${line('کلاس‌های ادامه‌نیافته',T(b.ended),fa(b.endedCount)+' کلاس')}${line('تعداد جلسه‌ها (هفتهٔ پنجم و …)',T(b.sessions))}${line('تغییر قیمت جلسه',T(b.price))}${line('تغییر تخفیف و اعتبار',T(b.discount))}${line(ml(k),T(b.to),'','strong')}
  </table>${mt?`<h3 class="cc-sub">تا امروز (${fa(mt.day)} روز اول ماه) در برابر همین بازه در ماه قبل</h3><table class="cc-fin">${line('شهریهٔ جلسه‌های گذشته',`${T(mt.now.plannedToDate)} <small>در برابر ${T(mt.before.plannedToDate)}</small>`)}${line('جلسه‌های برگزارشده',`${fa(mt.now.held)} <small>در برابر ${fa(mt.before.held)}</small>`)}${line('غیبت‌ها',`${fa(mt.now.absent)} <small>در برابر ${fa(mt.before.absent)}</small>`)}</table><p class="cc-note">زمان دقیق وصول ثبت نمی‌شود، پس مقایسهٔ «تا امروز» برای وصولی ممکن نیست.</p>`:''}</div></div>
- <div class="cc-grid2"><div class="cc-box"><h3 class="cc-sub">ماشین‌حساب سربه‌سر</h3><label>هزینهٔ ماهانه (تومان) <input type="number" min="0" step="100000" value="${be}" oninput="hzCC.breakEven(this.value)"></label>
+ <div class="cc-grid2"><div class="cc-box"><h3 class="cc-sub">ماشین‌حساب سربه‌سر</h3><label>هزینهٔ ماهانه (تومان) ${moneyAll?`<input type="number" min="0" step="100000" value="${be}" oninput="hzCC.breakEven(this.value)">`:`<span class="cc-inline-mask">${MASK} ${allEye()}</span>`}</label>
  <p>برای پوشش این هزینه با سهم ۴۰٪، باید <b>${T(needCash)}</b> شهریه وصول شود${avgClass?`؛ یعنی حدود <b>${fa(Math.ceil(needCash/avgClass))}</b> کلاس با میانگین شهریهٔ ماهانهٔ ${T(avgClass)}`:''}. اکنون ${fa(f.classes)} کلاس و ${T(f.collected)} وصولی ${k===m.current?'تا امروز':''} دارید.</p></div>
  <div class="cc-box"><h3 class="cc-sub">پیش‌بینی محتاطانهٔ ${ml(fc.key)}</h3>${fc.available?`<p>${fa(fc.classes)} کلاس × ${fa(Math.round(fc.avgSessionsNext*10)/10)} جلسه × ${T(fc.avgUnit)} = <b>${T(fc.planned)}</b> شهریه؛ با نرخ وصول ${pct(fc.collect)}: <b>${T(fc.cash)}</b> وصولی، سهم آموزشگاه ${T(fc.academy)} و نتیجه پس از هزینهٔ ${T(fc.expenses)}: <b class="${fc.result<0?'neg':''}">${T(fc.result)}</b>.</p><ul class="cc-assume"><li>نرخ تمدید ${pct(fc.renewRate)} همان نرخ ${ml(m.prevKey(k))} → ${ml(k)} است.</li><li>ثبت‌نام جدید حساب نشده است.</li><li>قیمت جلسه = میانگین کلاس‌های فعال این ماه؛ تعداد جلسه از تقویم ماه بعد.</li><li>هزینه برابر هزینهٔ ثبت‌شدهٔ همین ماه است.</li></ul>`:'<p class="ov-empty">برای پیش‌بینی، داده‌های دو ماه کامل و تقویم ماه بعد لازم است.</p>'}</div></div>
  <details class="cc-more"><summary>بدهی اساتید (سهم جلسه‌های برگزارشده در برابر تسویه‌ها)</summary><table class="cc-fin">${m.liabilities.map(l=>line('استاد '+safe(l.name),`${T(l.open)} <small>محاسبه‌شده ${T(l.earned)} · تسویه ${T(l.paid)}</small>`)).join('')}</table></details>
- ${typeof dashboardFinanceChart==='function'?`<details class="cc-more"><summary>نمودار ماهانهٔ درآمد و هزینه</summary>${dashboardFinanceChart()}</details>`:''}
- ${typeof teacherAllocationPanel==='function'?`<details class="cc-more"><summary>تخصیص ۶۰٪ اساتید از کل دریافتی</summary>${teacherAllocationPanel()}</details>`:''}`;
+ ${typeof dashboardFinanceChart==='function'?`<details class="cc-more"><summary>نمودار ماهانهٔ درآمد و هزینه</summary>${moneyAll?dashboardFinanceChart():`<p>ارقام مخفی هستند. ${allEye()}</p>`}</details>`:''}
+ ${typeof teacherAllocationPanel==='function'?`<details class="cc-more"><summary>تخصیص ۶۰٪ اساتید از کل دریافتی</summary>${moneyAll?teacherAllocationPanel():`<p>ارقام مخفی هستند. ${allEye()}</p>`}</details>`:''}`;
 }
 function tabSchedule(m){
  const hours=m.heat.map(c=>c.hour);if(!hours.length)return '<p class="ov-empty">برای کلاس‌های فعال روز و ساعت ثابت ثبت نشده است.</p>';
@@ -150,8 +163,8 @@ function tabPerformance(m){
 function review(m){
  const k=m.current,f=m.fig(k),p=m.fig(m.prevKey(k)),b=m.bridge(k),acts=actions(m);
  const open=true; // the review covers the current month, which by definition has not ended
- const cmp=[['شهریهٔ برنامه‌ریزی‌شده',f.planned,p.planned,true],['کلاس‌ها',f.classes,p.classes,true],['هنرجویان یکتا',f.learners,p.learners,true],...(open?[]:[['نرخ وصول',f.collectionRate,p.collectionRate,true,'pct'],['هزینه‌ها',f.expenses,p.expenses,false]]),['تخفیف‌ها',f.discount,p.discount,false]].filter(x=>x[1]!=null&&x[2]!=null&&x[1]!==x[2]);
- const fmt=(v,t)=>t==='pct'?pct(v):typeof v==='number'&&v>1000?T(v):fa(v);
+ const cmp=[['شهریهٔ برنامه‌ریزی‌شده',f.planned,p.planned,true,'money'],['کلاس‌ها',f.classes,p.classes,true],['هنرجویان یکتا',f.learners,p.learners,true],...(open?[]:[['نرخ وصول',f.collectionRate,p.collectionRate,true,'pct'],['هزینه‌ها',f.expenses,p.expenses,false,'money']]),['تخفیف‌ها',f.discount,p.discount,false,'money']].filter(x=>x[1]!=null&&x[2]!=null&&x[1]!==x[2]);
+ const fmt=(v,t)=>t==='pct'?pct(v):t==='money'?T(v):fa(v);
  const better=cmp.filter(x=>(x[1]>x[2])===x[3]),worse=cmp.filter(x=>(x[1]>x[2])!==x[3]);
  const why=[b.newCount&&`${fa(b.newCount)} کلاس جدید (${T(b.newClasses)})`,b.endedCount&&`${fa(b.endedCount)} کلاس بدون ادامه (${T(-b.ended)})`,b.sessions&&`تفاوت تعداد جلسه‌ها (${T(b.sessions)})`,b.price&&`تغییر قیمت (${T(b.price)})`,b.discount&&`تغییر تخفیف (${T(b.discount)})`].filter(Boolean);
  return `<div class="cc-review" id="cc-report"><div class="cc-report-head"><h3>گزارش مدیریتی ${ml(k)}</h3><span>آوای هزاردستان · ${showDay(m.today)}</span></div>
@@ -248,32 +261,31 @@ function financeSummary(m){
  const total=f.collected,share=total?Math.max(0,Math.min(100,f.academyCash/total*100)):0,teacher=total?100-share:0;
  const spendRatio=f.academyCash>0?Math.max(0,Math.min(100,f.expenses/f.academyCash*100)):f.expenses>0?100:0;
  const overspend=Math.max(0,-f.cashResult);
- const moneyValue=n=>`<bdi dir="ltr">${fa(n)}</bdi><small>تومان</small>`;
  const icon=(kind)=>({gross:'<path d="M4 7h16v11H4zM8 7V5h8v2M8 13h8"/>',academy:'<path d="M4 19h16M6 19V8l6-4 6 4v11M10 19v-5h4v5"/>',teacher:'<circle cx="12" cy="7" r="3"/><path d="M5 19v-2a7 7 0 0 1 14 0v2"/>',salary:'<path d="M5 5h14v14H5zM8 9h8M8 13h8M8 16h4"/>',expense:'<path d="M5 5h14v14H5zM9 9h6M9 13h6M9 17h4"/>'}[kind]||'');
- const tile=(kind,label,n,isMissing=false)=>`<article class="cc-money-tile cc-metric-${kind}"><span class="cc-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icon(kind)}</svg></span><div><span>${label}</span><strong>${isMissing?'<b class="cc-unrecorded">ثبت نشده</b>':moneyValue(n)}</strong></div></article>`;
+ const tile=(kind,label,n,isMissing=false)=>`<article class="cc-money-tile cc-metric-${kind}"><span class="cc-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icon(kind)}</svg></span><div><span>${label}</span><strong>${isMissing?'<b class="cc-unrecorded">ثبت نشده</b>':moneyValue(n,kind,label)}</strong></div></article>`;
  const donut=`<svg class="cc-fin-donut" viewBox="0 0 140 140" role="img" aria-label="توزیع شهریه: سهم استاد ${T(f.teacherShare)}، سهم آموزشگاه ${T(f.academyCash)}"><circle cx="70" cy="70" r="53" fill="none" stroke="#e8eaed" stroke-width="16"/>${total>0?`<circle cx="70" cy="70" r="53" fill="none" pathLength="100" stroke="#7a8492" stroke-width="16" stroke-dasharray="${teacher} ${100-teacher}" transform="rotate(-90 70 70)"/><circle cx="70" cy="70" r="53" fill="none" pathLength="100" stroke="#783649" stroke-width="16" stroke-dasharray="${share} ${100-share}" stroke-dashoffset="${-teacher}" transform="rotate(-90 70 70)"/>`:''}<text x="70" y="66" text-anchor="middle" class="cc-donut-value">${total>0?pct(share/100):'—'}</text><text x="70" y="83" text-anchor="middle" class="cc-donut-caption">سهم آموزشگاه</text></svg>`;
  return `<section class="ov-card cc-money" aria-label="خلاصه مالی مدیریت">
   <div class="cc-money-head"><div><h2>خلاصه مالی</h2><p>${k===m.current?'تا امروز':'ماه انتخاب‌شده'} · ${ml(k)}</p></div>
-  <label class="cc-month-select"><span class="cc-sr">ماه گزارش</span><select aria-label="ماه خلاصه مالی" onchange="hzCC.month(this.value)">${choices.map(x=>`<option value="${x}" ${x===k?'selected':''}>${ml(x)}</option>`).join('')}</select></label></div>
+  <div class="cc-money-controls">${allEye()}<label class="cc-month-select"><span class="cc-sr">ماه گزارش</span><select aria-label="ماه خلاصه مالی" onchange="hzCC.month(this.value)">${choices.map(x=>`<option value="${x}" ${x===k?'selected':''}>${ml(x)}</option>`).join('')}</select></label></div></div>
   <article class="cc-money-tile cc-profit ${f.cashResult<0?'is-loss':''}">
-    <div><span class="cc-profit-label">سود خالص آموزشگاه</span><strong>${moneyValue(f.cashResult)}</strong><small class="cc-profit-unit">از درآمد وصول‌شده، پس از هزینه‌های ثبت‌شده</small></div>
+    <div><span class="cc-profit-label">سود خالص آموزشگاه</span><strong>${moneyValue(f.cashResult,'profit','سود خالص')}</strong><small class="cc-profit-unit">از درآمد وصول‌شده، پس از هزینه‌های ثبت‌شده</small></div>
     <span class="cc-profit-status">${!d.secretaryCount?'حقوق منشی ثبت نشده':f.cashResult<0?'کسری هزینه':'نتیجه ثبت‌شده'}</span>
   </article>
   <div class="cc-money-visual">
-    <div class="cc-fin-flow"><div class="cc-flow-heading"><span>کل شهریهٔ وصول‌شده</span><b>${moneyValue(total)}</b></div>
+    <div class="cc-fin-flow"><div class="cc-flow-heading"><span>کل شهریهٔ وصول‌شده</span><b>${moneyValue(total,'collected','کل شهریه وصول‌شده')}</b></div>
       <div class="cc-flow-chart">${donut}<div class="cc-flow-legend">
       ${tile('teacher','هزینه اساتید · سهم ۶۰٪',f.teacherShare)}
       ${tile('academy','سهم آموزشگاه · ۴۰٪',f.academyCash)}
       </div></div>
-      <div class="cc-spend-heading"><span>مصرف سهم آموزشگاه</span><b>${moneyValue(f.expenses)}</b></div>
+      <div class="cc-spend-heading"><span>مصرف سهم آموزشگاه</span><b>${moneyValue(f.expenses,'expenses','کل هزینه‌ها')}</b></div>
       <div class="cc-spend-track" role="img" aria-label="هزینه‌های ثبت‌شده ${T(f.expenses)}، مانده ${T(f.cashResult)}"><i class="cc-spend-fill" style="width:${spendRatio}%"></i><i class="cc-remaining-fill" style="width:${100-spendRatio}%"></i></div>
-      <div class="cc-spend-legend"><span><i></i>هزینه‌ها</span><span><i></i>مانده</span>${overspend?`<strong>کسری: ${moneyValue(overspend)}</strong>`:''}</div>
+      <div class="cc-spend-legend"><span><i></i>هزینه‌ها</span><span><i></i>مانده</span>${overspend?`<strong>کسری: ${moneyValue(overspend,'deficit','کسری')}</strong>`:''}</div>
     </div>
     <div class="cc-money-breakdown"><div class="cc-flow-heading"><span>درآمد و هزینه</span><small>تومان</small></div>
       ${tile('gross','تسویه ثبت‌شدهٔ اساتید',f.teacherSettled)}
       ${tile('salary','حقوق منشی',d.secretary,!d.secretaryCount)}
       ${tile('expense','سایر هزینه‌های آموزشگاه',d.other)}
-      <div class="cc-expense-total"><span>کل هزینه‌های ثبت‌شده</span><b>${moneyValue(f.expenses)}</b></div>
+      <div class="cc-expense-total"><span>کل هزینه‌های ثبت‌شده</span><b>${moneyValue(f.expenses,'expenses','کل هزینه‌ها')}</b></div>
     </div>
   </div>
   <div class="cc-fin-actions"><button class="cc-fin-detail" onclick="hzCC.financeDetails()">جزئیات مالی</button><button onclick="newExpense()">ثبت هزینه</button><button onclick="go('teachers')">تسویه اساتید</button></div>
@@ -295,7 +307,7 @@ function commandCenter(){
  ${financeSummary(m)}
  <div class="cc-ops-caption">وضعیت عملیاتی امروز · ${ml(m.current)}</div>
  <div class="ov-kpis cc-kpis cc-ops-kpis">
-  ${kpi('معوق تا امروز',short(cur.overdue)+'<small>تومان</small>',`سررسید آینده ${short(cur.upcoming)}`,'جلسه‌های گذشته یا امروز بدون پرداخت',cur.overdue?'warnk':'')}
+  ${kpi('معوق تا امروز',moneyValue(cur.overdue,'overdue','شهریه معوق',true),`سررسید آینده ${moneyValue(cur.upcoming,'upcoming','سررسید آینده',true)}`,'جلسه‌های گذشته یا امروز بدون پرداخت',cur.overdue?'warnk':'')}
   ${kpi('هنرجویان',fa(learners)+'<small>نفر</small>',`${fa(cur.classes)} کلاس · ماه قبل ${fa(prev.learners)} نفر`,'هنرجوی چندسازه یک نفر شمرده می‌شود')}
   ${kpi('امروز',fa(t.length)+'<small>کلاس</small>',`${unpaid?`<span class="down">${fa(unpaid)} بدون پرداخت</span> · `:''}حضور ${fa(marked)}/${fa(t.length)}`,'کلاس‌های منتشرشدهٔ امروز')}
  </div>
@@ -310,10 +322,20 @@ function commandCenter(){
 
 document.addEventListener('mouseover',e=>{const t=e.target.closest?.('.cc [data-tip]');let tip=document.getElementById('cc-bartip');if(!t){if(tip)tip.hidden=true;return;}
  if(!tip){tip=document.createElement('div');tip.id='cc-bartip';tip.className='cc-tip cc-float';document.body.append(tip);}tip.textContent=t.dataset.tip;tip.hidden=false;const r=t.getBoundingClientRect();tip.style.top=(r.top+scrollY-34)+'px';tip.style.left=(r.left+scrollX+r.width/2-tip.offsetWidth/2)+'px';});
-views.dashboard=function(){if(!admin)return legacyDashboard();try{return commandCenter();}catch(e){console.error(e);return legacyDashboard();}};
+views.dashboard=function(){if(!admin){resetMoney();return legacyDashboard();}try{return commandCenter();}catch(e){console.error(e);resetMoney();return '<section class="ov-card"><p>بارگذاری داشبورد مدیریتی کامل نشد. دوباره تلاش کنید.</p><button onclick="render()">تلاش دوباره</button></section>';}};
+// Clear any temporary display when leaving the dashboard or changing browser tabs.
+const dashboardRoot=document.getElementById('content');
+if(dashboardRoot&&typeof MutationObserver!=='undefined')new MutationObserver(()=>{if(!dashboardRoot.querySelector('.cc'))resetMoney();}).observe(dashboardRoot,{childList:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(moneyAll||moneyOverrides.size)){resetMoney();if(dashboardRoot?.querySelector('.cc'))render();}});
 function copyText(text){if(navigator.clipboard?.writeText)return navigator.clipboard.writeText(text).then(()=>toast('پیام کپی شد؛ خودتان ارسال کنید.'),()=>fallback(text));fallback(text);}
 function fallback(text){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();try{document.execCommand('copy');toast('پیام کپی شد؛ خودتان ارسال کنید.');}catch{toast('کپی نشد؛ متن را دستی انتخاب کنید.');}a.remove();}
 window.hzCC={
+ moneyToggle(key,button){
+  const matches=[...document.querySelectorAll('[data-cc-eye="'+key+'"]')],i=Math.max(0,matches.indexOf(button));
+  if(key==='all'){const reveal=!anyMoney();resetMoney();moneyAll=reveal;}else moneyOverrides.set(key,!visibleMoney(key));
+  const tip=document.getElementById('cc-bartip');if(tip)tip.hidden=true;
+  render();const next=document.querySelectorAll('[data-cc-eye="'+key+'"]');(next[i]||next[0])?.focus({preventScroll:true});
+ },
  trend(v){S.trend=v;render();},
  hover(e,rect){const svg=rect.ownerSVGElement,d=JSON.parse(svg.dataset.series),[W,L,R,TP,ph,max]=rect.dataset.geo.split(',').map(Number),box=svg.getBoundingClientRect(),pt=e.touches?e.touches[0]:e;
   const px=(pt.clientX-box.left)/box.width*W,pw=W-L-R,i=Math.max(1,Math.min(d.n,Math.round((W-R-px)/pw*(d.n-1))+1)),x=W-R-(i-1)/(d.n-1)*pw,y=v=>TP+ph-v/max*ph;
@@ -323,7 +345,7 @@ window.hzCC={
   const left=x/W*box.width;tip.style.left=Math.max(0,Math.min(box.width-tip.offsetWidth,left-tip.offsetWidth/2))+'px';},
  hoverEnd(rect){const svg=rect.ownerSVGElement;svg.querySelector('.cc-hover').style.display='none';svg.parentNode.querySelector('.cc-tip').hidden=true;},
  financeDetails(){S.tab='finance';render();requestAnimationFrame(()=>document.querySelector('.cc-tabs')?.scrollIntoView({behavior:'smooth',block:'start'}));},
- tab(t){S.tab=t;render();}, month(k){S.month=k;S.breakEven=null;render();}, perf(b){S.perfBy=b;render();}, follow(k){S.followKind=k;render();},
+ tab(t){S.tab=t;render();}, month(k){if(S.month!==k)resetMoney();S.month=k;S.breakEven=null;render();}, perf(b){S.perfBy=b;render();}, follow(k){S.followKind=k;render();},
  open(id){S.open=S.open===id?null:id;render();}, all(){S.showAll=!S.showAll;render();}, heat(d,h){S.heat=S.heat&&S.heat[0]===d&&S.heat[1]===h?null:[d,h];render();},
  scenario(sub,n){if(sub!=null)S.scenario.subject=sub;if(n!=null)S.scenario.n=Number(n);render();},
  breakEven(v){S.breakEven=Math.max(0,Number(v)||0);clearTimeout(S.t);S.t=setTimeout(()=>{const el=document.activeElement,pos=el?.selectionStart;render();const i=document.querySelector('.cc input[type=number]');if(i){i.focus();}},350);},

@@ -332,3 +332,19 @@ body.academy-portal{background:#f4f6f8!important;color:var(--ink);background-ima
 .cc-brief-chip b{font-weight:800;color:#303d49}.cc-brief-chip.attn{background:#faf0df;color:#946a27}.cc-brief-chip.attn b{color:#8f6624}
 .academy-portal button.cc-brief-chip{min-height:28px!important}
 @media(max-width:720px){.academy-portal .ov-head{padding:11px 13px!important;gap:9px}.academy-portal .ov-head h1{font-size:20px!important;margin:0 0 3px}.academy-portal .ov-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%}.academy-portal .ov-actions button{min-height:40px;padding:5px 4px;font-size:11.5px;line-height:1.5;white-space:nowrap}.cc-brief-chip{font-size:10.5px}}
+
+/* Discreet, temporary privacy controls for the manager's dashboard. */
+.academy-portal .cc-money-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.academy-portal .cc-private-value{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%;min-width:0}
+.academy-portal .cc-private-value bdi{overflow-wrap:anywhere}
+.academy-portal .cc-masked{letter-spacing:.09em;font-size:.91em;font-weight:700;color:inherit;white-space:nowrap}
+.academy-portal .cc-eye,.academy-portal .cc-eye-all{display:inline-flex!important;align-items:center;justify-content:center;vertical-align:middle;gap:6px;color:#6a7078;background:#fff;border:1px solid #e2e5e9;border-radius:9px;box-shadow:none!important;padding:5px!important;margin:0!important;line-height:1;min-width:34px;min-height:34px;flex-shrink:0}
+.academy-portal .cc-eye svg,.academy-portal .cc-eye-all svg{display:block;width:17px;height:17px;flex:none}
+.academy-portal .cc-eye:hover,.academy-portal .cc-eye-all:hover,.academy-portal .cc-eye[aria-pressed=true],.academy-portal .cc-eye-all[aria-pressed=true]{color:#783649;border-color:#cdaab4;background:#f9f4f6}
+.academy-portal .cc-eye:focus-visible,.academy-portal .cc-eye-all:focus-visible{outline:2px solid #783649;outline-offset:2px}
+.academy-portal .cc-eye-all{padding:7px 10px!important;min-height:39px;font-size:11px;font-weight:650;white-space:nowrap}
+.academy-portal .cc-inline-mask{display:inline-flex;gap:4px;align-items:center}
+.academy-portal .cc-ops-kpis .cc-private-value{font-size:inherit}
+.academy-portal .cc-ops-kpis .ov-kpi-foot .cc-private-value{font-size:11px}
+@media(max-width:520px){.academy-portal .cc-money-controls{gap:5px}.academy-portal .cc-eye{min-width:32px;min-height:32px}.academy-portal .cc-money-head{align-items:flex-start}.academy-portal .cc-eye-all{min-height:35px;padding:6px!important;font-size:10.5px}.academy-portal .cc-eye svg,.academy-portal .cc-eye-all svg{width:16px;height:16px}}
+@media print{.academy-portal .cc-eye,.academy-portal .cc-eye-all{display:none!important}}
