@@ -31,11 +31,14 @@ const API = 'https://azastzjxnzjaloxmnbfd.supabase.co';
 const ADMIN = { id: '0b0b0b0b-0000-4000-8000-000000000001', email: 'office@example.com' };
 const T1 = '7a7a7a7a-0000-4000-8000-000000000001', S1 = '5e5e5e5e-0000-4000-8000-000000000001', S2 = '5e5e5e5e-0000-4000-8000-000000000002';
 const SES = ['c1', 'c2', 'c3'].map((x, i) => `c0c0c0c0-0000-4000-8000-00000000000${i + 1}`);
+const TUIT='a0a0a0a0-0000-4000-8000-000000000001';
+const MDATES=['2026-12-22','2026-12-29','2027-01-05','2027-01-12','2027-01-19'];
 const fresh = () => ({
   academy_staff: [{ user_id: ADMIN.id, role: 'admin', teacher_id: null }],
   teachers: [{ id: T1, name: 'نمونه', subjects: ['ویولن'] }],
   students: [S1, S2].map((id, i) => ({ id, first_name: ['سارا', 'نیما'][i], last_name: 'آزمون', subject: 'ویولن', teacher_id: T1, weekday: 1, class_time: '17:00:00', opening_credit: 4, opening_debt: 0, archived_at: null, created_at: '2026-11-01T00:00:00Z' })),
   sessions: SES.map((id, i) => ({ id, student_id: i < 2 ? S1 : S2, starts_at: `2026-12-2${i}T17:00:00+03:30`, status: 'scheduled', teacher_share: 0 })),
+  monthly_tuition:[{id:TUIT,student_id:S2,month_key:'1405/10',published:true,dates:MDATES,paid:[false,false,false,false,false],session_price:500000,discount_percent:0,notex_credit:0,credit_session_count:5}],monthly_receipts:[],academy_months:[{key:'1405/10',starts_on:MDATES[0],ends_on:'2027-01-20'}],
   payments: [], expenses: [], notices: [], session_instructors: [], absence_requests: [], payroll: [], class_payment_instructors: [],
 });
 let data = fresh(), internet = true, log = [], loseNextResponse = null;
@@ -51,6 +54,15 @@ async function backend(route) {
   if (path === '/auth/v1/user') return json(200, session().user);
   if (path === '/auth/v1/token') return json(200, session());
   if (path === '/auth/v1/logout') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+  if(path==='/rest/v1/rpc/office_monthly_payment'){
+    const d=body.data;log.push({method,table:'office_monthly_payment',body:d});
+    const prior=data.monthly_receipts.find(r=>r.id===d.receipt_id);
+    if(prior)return json(200,{id:prior.id,already_saved:true});
+    const t=data.monthly_tuition.find(r=>r.id===d.tuition_id);
+    if(!t||JSON.stringify(t.dates)!==JSON.stringify(d.dates)||d.slots.some(n=>t.paid[n-1])||d.amount!==d.slots.length*t.session_price)return json(400,{message:'شهریه تغییر کرده است'});
+    d.slots.forEach(n=>t.paid[n-1]=true);data.monthly_receipts.push({id:d.receipt_id,tuition_id:t.id,slots:d.slots,amount:d.amount,status:'approved',reference:d.reference});
+    return json(200,{id:d.receipt_id});
+  }
   if (path.startsWith('/rest/v1/rpc/')) return json(200, path.endsWith('_dashboard') ? {} : null);
   const table = path.slice('/rest/v1/'.length), q = [...url.searchParams];
   if (method !== 'GET') log.push({ method, table, query: url.search, body });
@@ -165,16 +177,25 @@ await poll(async () => (await outbox()).length === 0);
 check('the conflicting record can be dropped', true);
 await page.evaluate(() => document.getElementById('hz-offline-panel').close());
 
-// ---- logging out with something unsent: warned, then the device keeps nothing of this account
+// ---- monthly tuition allows local attendance without claiming server confirmation
+internet=false;
+const receivedAt=new Date().toISOString(),paymentId=crypto.randomUUID();
+await page.evaluate(async ({paymentId,TUIT,MDATES,receivedAt})=>{await api('/rest/v1/rpc/office_monthly_payment','POST',{data:{receipt_id:paymentId,tuition_id:TUIT,slots:[1],dates:MDATES,amount:500000,reference:'OFFICE-2027-1',received_at:receivedAt}});await reload();},{paymentId,TUIT,MDATES,receivedAt});
+check('queued monthly payment opens only that local attendance slot',await page.evaluate(({S2,MDATES,TUIT})=>dailyClassRows(MDATES[0]).some(r=>r.student.id===S2&&r.paid&&r.offlinePayment)&&monthRows.find(t=>t.id===TUIT).paid[0]===false&&!dailyClassRows(MDATES[1]).some(r=>r.student.id===S2&&r.offlinePayment),{S2,MDATES,TUIT}));
+await page.evaluate(async (id)=>{await api('/rest/v1/sessions?id=eq.'+id+'&status=eq.scheduled','PATCH',{status:'completed'});await reload();},SES[2]);
+ob=await outbox();check('dependent attendance queued after linked payment',ob[0]?.kind==='monthly-payment'&&ob[1]?.dependsOn===paymentId);
+await context.setOffline(true);await page.reload();await until(()=>role==='admin'&&db.students.length===2,30000);check('monthly queue and local permission survive reopening', (await outbox()).length===2);
+await context.setOffline(false);internet=true;log=[];await page.evaluate(()=>window.HezardastanOffline.sync());await poll(async()=>(await outbox()).length===0);check('monthly receipt synced before dependent attendance',log[0]?.table==='office_monthly_payment'&&log[1]?.table==='sessions'&&data.monthly_receipts.length===1);
+
+// ---- logging out with something unsent is blocked, queue survives
 internet = false;
 await page.evaluate(() => api('/rest/v1/expenses', 'POST', { category: 'گاز', description: 'x', amount: 1000, expense_date: '2026-12-22' }));
-let warned = '';
-page.removeAllListeners('dialog'); page.on('dialog', d => { warned = d.message(); d.accept(); });
-await page.evaluate(() => portalSignOut());
-await until(() => role === 'guest');
-const left = await page.evaluate(() => new Promise(ok => { const r = indexedDB.open('hz-offline'); r.onsuccess = () => { const t = r.result.transaction(['reads', 'outbox']); const a = t.objectStore('reads').count(), b = t.objectStore('outbox').count(); t.oncomplete = () => ok([a.result, b.result]); }; }));
-check('logout warns about unsent records', /هنوز به سرور نرسیده/.test(warned), warned);
-check('logout removes the saved data and queue', left[0] === 0 && left[1] === 0, JSON.stringify(left));
+await page.evaluate(()=>portalSignOut());
+check('logout is blocked while records are unsent',await page.evaluate(()=>role==='admin')&&(await outbox()).length===1);
+internet=true;await page.evaluate(()=>window.HezardastanOffline.sync());await poll(async()=>(await outbox()).length===0);
+await page.evaluate(()=>portalSignOut());await until(()=>role==='guest');
+const left=await page.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('hz-offline');r.onsuccess=()=>{const t=r.result.transaction(['reads','outbox']);const a=t.objectStore('reads').count(),b=t.objectStore('outbox').count();t.oncomplete=()=>ok([a.result,b.result]);};}));
+check('logout after successful sync removes cache and queue',left[0]===0&&left[1]===0,JSON.stringify(left));
 check('no page errors', !errors.length, errors.join(' | '));
 
 function UUID(v) { return /^[0-9a-f-]{36}$/.test(v || ''); }

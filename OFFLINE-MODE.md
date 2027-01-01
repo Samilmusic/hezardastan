@@ -1,46 +1,23 @@
-# Portal offline mode (حالت آفلاین دفتر)
+# Portal offline mode — office device
+Purpose: operate a single dedicated office computer during an interruption of several days.
 
-For days when the academy has no internet. Turned on per device, on one front-desk device only.
+## Before the interruption
+1. Sign into the manager account in a normal, non-private Chrome or Edge profile on the office computer.
+2. Open https://avayehezardastan.com/portal and enable «حالت آفلاین» → «روشن کردن روی این دستگاه».
+3. Wait for «آنلاین · آمادهٔ آفلاین». Use «آماده‌سازی دوباره» after a site update if necessary. Open the attendance and monthly tuition views while connected.
+4. Bookmark the exact portal URL. Use a computer password/automatic lock; do not enable on a shared or student device. Prepare paper receipt copies as a fallback.
+5. Test by disconnecting Wi-Fi and reopening the portal before relying on it; do not create dummy financial records.
 
-## What works without internet
+## During interruption
+- Closing the browser or shutting down does not intentionally delete IndexedDB records, the saved device identity, or the cached page. Reopen the same browser profile and bookmarked portal URL. The portal can restore the previously verified staff identity from cached data only when the server is unreachable; it does not create a valid server session offline.
+- The manager can record money physically received or otherwise personally verified for existing published, unpaid monthly tuition slots. Select student/class/month and exact sessions, enter a unique receipt number, confirm the actual receipt. Pending receipts for the same slot must be checked online first. No fake bank confirmation.
+- That exact session's attendance is temporarily enabled on that device. The status indicates the payment is queued, not confirmed by the server. The payment and dependent attendance are linked in the durable queue. Financial analytics do not prematurely count the provisional monthly receipt as confirmed.
+- Attendance, legacy payments and expenses can also be recorded as before. New students, timetable changes, receipt approvals and other online-only operations remain unavailable.
+- Do not use incognito, change browser profile or computer, clear cookies/site storage, reset/reinstall the browser, or attempt to sign out while transactions remain queued. Never enable offline mode on multiple devices for the same office. Browser storage can still be evicted or a disk can fail; keep paper receipts until confirmed online.
 
-| Works offline, sent later | Needs internet, as before |
-|---|---|
-| Attendance: held / absent (office), teacher's own mark | Enrolment approval, new students, class changes |
-| Recording a tuition payment | Approving a student's receipt |
-| Recording an expense (admin) | Staff, rules, Notex, theory, practice tools |
-| Viewing the last saved students, sessions, payments | Anything never opened on this device before |
-
-## How it works
-
-- `dist/offline-sync.js` (loaded last in `portal.html`) wraps the portal's `api()`, `reload()`, `portalRestore()`
-  and `portalSignOut()`. Nothing changes until a staff member presses «حالت آفلاین» → «روشن کردن روی این دستگاه».
-- When it is on: every server answer for this account is kept in IndexedDB (`hz-offline`), and `dist/sw.js` keeps
-  the portal's own files, so the portal opens and shows the last data with no network. API responses are never in
-  the service-worker cache, and public pages behave as before.
-- Offline (or when the server's answer is lost), attendance, payments and expenses go into an outbox and appear in
-  the portal at once. When the server is reachable again they are sent **in the order recorded**, then the data reloads.
-- Safe resend: new rows get their id on the device, so a resend can't create a second row (a 409 on our own id
-  counts as already saved). Attendance is only applied if the session still has the status this device saw. A
-  tracking number can't be queued twice.
-- The server's rules still decide everything (paid tuition, finalised sessions, unique tracking numbers). A record
-  the server refuses stays in the list, marked «ارسال نشد», with the reason, and can be resent or dropped. It is
-  never forced.
-- The token is not needed offline. When the connection returns, the normal Supabase session refresh is used. If the
-  login has expired, the pill says to log in again, and the outbox waits for the same account.
-- Logging out removes this account's saved data and outbox from the device, after a warning if anything is unsent.
-  «خاموش کردن حالت آفلاین» removes everything (only when the outbox is empty).
-
-## Limits
-
-- One device: if two devices record offline for the same session, the later one is refused and shown, not merged.
-- A payment recorded offline does not mark that month's tuition as paid on the device. The server does that on sync,
-  so attendance that depends on that payment can be recorded only after it syncs.
-- The portal must have been opened online on the device once after offline mode was turned on.
-
-## Test
-
-`node tests/offline-sync.e2e.mjs`: headless Chromium, fake Supabase endpoints. Covers queueing, opening with the
-browser fully offline, ordered sync, a lost server answer, a conflict and logout. Browser simulation only.
-
-The switch is in the portal's top bar («⇅ حالت آفلاین», next to «↻ به‌روزرسانی») and in the manager overview's header.
+## When connection returns
+- Keep the portal open until the queue clears; it checks repeatedly and replays items in order. Use «ارسال الان» if needed.
+- If the normal login expired, choose «ورود دوباره برای ارسال» and log into the same manager account. Queued records belong to that account and cannot be sent using another account.
+- Server checks are final: receipt UUID makes a retry idempotent; exact dates and amount are checked; slots already paid/pending or altered are rejected, never overwritten. If a payment fails, dependent attendance is not sent; resolve payment and review attendance, then retry. Never delete an unsent transaction unless deliberately abandoning that entry.
+- Verify «آنلاین · آمادهٔ آفلاین» and an empty outbox, and compare the received amounts/attendance with the paper receipts.
+- Signout is blocked while any unsent item remains. When the queue is empty, signout removes local snapshots and disables offline mode on that device. Re-enable before the next outage.
