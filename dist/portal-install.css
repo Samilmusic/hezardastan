@@ -1,0 +1,25 @@
+/* Desktop app installation controls, intentionally outside the generic #modal. */
+.academy-portal .portal-topbar #portal-install{display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:6px 10px;min-height:36px;background:#fffaf0;border:1px solid #e7d4ad;border-radius:9px;color:#795421;white-space:nowrap;font-size:12px;font-weight:700}
+.portal-topbar #portal-install svg{width:17px;height:17px;flex:none}
+.academy-portal #portal-install[hidden],.academy-portal #portal-install-confirm[hidden]{display:none!important}
+.academy-portal .portal-topbar #portal-install:hover{background:#f7e8c9;border-color:#b58a48}
+.academy-portal #portal-install-guide{width:min(540px,calc(100vw - 26px));max-width:calc(100vw - 26px);height:fit-content;max-height:calc(100dvh - 26px);padding:0;border:1px solid #dbc8a7;border-radius:20px;background:#fffdf9;color:#393037;box-shadow:0 24px 70px #35182840;overflow:auto}
+#portal-install-guide::backdrop{background:#24182078;backdrop-filter:blur(4px)}
+#portal-install-guide .pi-head{display:flex;align-items:center;justify-content:space-between;padding:17px 20px 7px}
+#portal-install-guide .pi-mark{width:47px;height:47px;display:grid;place-items:center;border:1px solid #dec7a0;border-radius:13px;background:#f8ecd5;color:#795421}
+#portal-install-guide .pi-mark svg{width:27px;height:27px}
+#portal-install-guide #portal-install-close{width:38px;height:38px;min-height:38px;padding:0;border-radius:10px;background:#f8f2e7;border:1px solid #e6dac8;font-size:23px}
+#portal-install-guide .pi-body{padding:0 20px 14px}
+#portal-install-guide .pi-kicker{font-size:12px;margin:10px 0 0;color:#795421;font-weight:700}
+#portal-install-guide h2{margin:4px 0 5px;color:#4e1729;font-size:24px;line-height:1.6}
+#portal-install-guide .pi-intro{font-size:13px;margin:0 0 13px;color:#6a6062;line-height:1.85}
+#portal-install-guide .pi-feature-row{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+#portal-install-guide .pi-feature-row span{color:#795421;background:#f8eedb;border:1px solid #efdfc1;border-radius:8px;padding:4px 7px;font-size:11.5px;font-weight:650}
+#portal-install-guide .pi-steps{border:1px solid #e8dfd0;border-radius:12px;background:#fff;padding:12px 15px}
+#portal-install-guide .pi-steps h3{font-size:14px;color:#75243e;margin:0 0 5px}
+#portal-install-guide ol{padding-inline-start:19px;margin:0;line-height:1.85;font-size:12.5px;color:#544b50}
+#portal-install-guide li+li{margin-top:5px}
+#portal-install-guide .pi-offline{background:#faf2e0;border-inline-start:3px solid #b58a48;border-radius:9px;color:#69583a;font-size:12px;line-height:1.8;padding:10px 12px;margin:12px 0 0}
+#portal-install-guide .pi-footer{display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #e8dfd0;padding:13px 20px;background:#fffaf1}
+#portal-install-guide .pi-footer button{min-height:44px;border-radius:10px;font-size:13px;font-weight:700}
+@media(max-width:700px){.academy-portal .portal-topbar #portal-install{font-size:11px;padding:5px 7px}.academy-portal #portal-install-guide h2{font-size:20px}#portal-install-guide .pi-body{padding-inline:15px}#portal-install-guide .pi-footer{padding-inline:15px}}
