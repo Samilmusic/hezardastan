@@ -126,3 +126,13 @@ test('schedule: booked minutes per weekday/hour and gaps only between recorded c
   assert.equal(cell.minutes, 40);
   assert.deepEqual(m.gaps.map(g => [g.from, g.to, g.minutes]), [['16:40', '17:00', 20]]);
 });
+
+test('daily running totals follow session dates; drafts excluded; future days flagged', () => {
+  const m = run({ students: [cls('a'), cls('b')], tuition: [row('ra', 'a', '1405/10', DEY, [true, true, false, true, false]), row('rb', 'b', '1405/10', DEY, [true, true, true, true, true], { published: false })] }, '2027-01-06');
+  const d = m.daily('1405/10'), at = day => d.points.find(p => p.day === day);
+  assert.equal(d.points.length, 30);
+  assert.equal(at('2026-12-29').cumPlanned, 2 * 500000); assert.equal(at('2026-12-29').cumPaid, 2 * 500000);
+  assert.equal(at('2027-01-05').cumPaid, 2 * 500000);          // third session unpaid
+  assert.equal(at('2027-01-20').cumPlanned, 5 * 500000);        // the draft row adds nothing
+  assert.equal(at('2027-01-06').future, false); assert.equal(at('2027-01-07').future, true);
+});
