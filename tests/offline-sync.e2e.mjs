@@ -107,9 +107,8 @@ check('nothing stored on the device before it is turned on', (await page.evaluat
 
 await page.click('#hz-offline');
 await page.click('#hz-offline-panel [data-act=on]');
-await until(() => navigator.serviceWorker.controller || true);
-await page.waitForTimeout(1500);
-const shell = await page.evaluate(async () => { const c = await caches.open('hz-portal-shell-v1'); return (await c.keys()).map(r => new URL(r.url).pathname); });
+await until(() => navigator.serviceWorker.controller && /آمادهٔ آفلاین/.test(document.getElementById('hz-offline').textContent),60000);
+const shell = await page.evaluate(async () => { const control = await caches.open('hz-portal-shell-v1'); const metadata = await (await control.match(location.origin+'/.hz-offline-shell-active')).json(); const c=await caches.open(metadata.name); return (await c.keys()).map(r => new URL(r.url).pathname); });
 check('turning it on keeps the portal files for offline use', shell.includes('/portal.html') && shell.includes('/app.js') && shell.includes('/offline-sync.js'), shell.length + ' files');
 check('pill: online, all sent', (await pill()).includes('آنلاین'));
 

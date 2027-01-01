@@ -4,7 +4,7 @@ Purpose: operate a single dedicated office computer during an interruption of se
 ## Before the interruption
 1. Sign into the manager account in a normal, non-private Chrome or Edge profile on the office computer.
 2. Open https://avayehezardastan.com/portal and enable «حالت آفلاین» → «روشن کردن روی این دستگاه».
-3. Wait for «آنلاین · آمادهٔ آفلاین». Use «آماده‌سازی دوباره» after a site update if necessary. Open the attendance and monthly tuition views while connected.
+3. Wait for «آنلاین · آمادهٔ آفلاین». After a site update, fully reload the portal online and use «آماده‌سازی دوباره». Wait for the current release to be ready. An incomplete update leaves the previous snapshot intact; do not clear browser data to retry. Open the attendance and monthly tuition views while connected.
 4. Bookmark the exact portal URL. Use a computer password/automatic lock; do not enable on a shared or student device. Prepare paper receipt copies as a fallback.
 5. Test by disconnecting Wi-Fi and reopening the portal before relying on it; do not create dummy financial records.
 
