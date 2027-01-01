@@ -4,7 +4,7 @@
 'use strict';
 if(typeof views==='undefined'||!views.dashboard||typeof AcademyAnalytics==='undefined')return;
 const legacyDashboard=views.dashboard;
-const S={tab:'follow',month:null,perfBy:'subject',followKind:'all',open:null,showAll:false,heat:null,scenario:{subject:null,n:2},breakEven:null};
+const S={tab:'follow',month:null,perfBy:'subject',followKind:'all',open:null,showAll:false,heat:null,scenario:{subject:null,n:2},breakEven:null,trend:'paid',animated:false};
 const fa=n=>typeof money==='function'?money(Math.round(n)):Math.round(n).toLocaleString('fa-IR');
 const T=n=>fa(n)+' تومان';
 const safe=s=>typeof esc==='function'?esc(s):String(s??'');
@@ -170,6 +170,80 @@ function tabQuality(m){
  return m.issues.length?`<ul class="cc-issues">${m.issues.map(i=>`<li class="q-${i.kind}"><b>${pretty(i.text)}</b>${i.items.length?`<small>${fa(i.items.length)} مورد</small>`:''}</li>`).join('')}</ul><p class="cc-note">پشتیبانی‌نشده با دادهٔ فعلی: بازپرداخت (جدولی برای آن نیست)، زمان دقیق وصول علامت‌های دستی، ساعت حضور اساتید و ظرفیت اتاق‌ها.</p>`:'<p class="ov-empty">مشکلی در داده‌ها دیده نشد.</p>';
 }
 
+// ---------------------------------------------------------------- charts (SVG, drawn from the same model; no library)
+const C={now:'#8a2a40',prev:'#2a6fb0',ok:'#2f6b55',late:'#b45309',soon:'#d8d0cc',grid:'#eee9e6',ink:'#2b2527',ink2:'#6b6264'};
+const niceMax=v=>{if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return ([1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(x=>f<=x+1e-9))*p};
+function trendChart(m){
+ const k=m.current,pk=m.prevKey(k),a=m.daily(k),b=m.daily(pk);if(!a)return '';
+ const key=S.trend==='planned'?'cumPlanned':'cumPaid',A=a.points,B=b?b.points:[],n=Math.max(A.length,B.length,2);
+ const W=640,H=230,L=14,R=70,TP=16,Bm=30,pw=W-L-R,ph=H-TP-Bm,x=i=>W-R-(i-1)/(n-1)*pw;
+ const shown=A.filter(p=>!p.future),max=niceMax(Math.max(1,...A.map(p=>p[key]),...B.map(p=>p[key]))),y=v=>TP+ph-v/max*ph;
+ const path=pts=>pts.map((p,j)=>`${j?'L':'M'}${x(p.i).toFixed(1)},${y(p[key]).toFixed(1)}`).join('');
+ const grid=[0,.5,1].map(f=>`<line x1="${L}" x2="${W-R}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="${C.grid}"/><text x="${W-R+8}" y="${y(max*f)+4}" class="cc-ax">${short(max*f)}</text>`).join('');
+ const ticks=[1,8,15,22,29].filter(i=>i<=n).map(i=>`<text x="${x(i)}" y="${H-10}" text-anchor="middle" class="cc-ax">روز ${fa(i)}</text>`).join('');
+ const todayI=shown.length,lastA=shown[shown.length-1],lastB=B[Math.min(B.length,todayI)-1];
+ const delta=lastA&&lastB&&lastB[key]?(lastA[key]-lastB[key])/lastB[key]:null;
+ const label=(p,txt,col,dy)=>p?`<text x="${x(p.i)-8}" y="${y(p[key])+dy}" text-anchor="end" class="cc-end" fill="${C.ink}"><tspan fill="${col}">●</tspan> ${txt}</text>`:'';
+ const data=JSON.stringify({n,now:A.map(p=>p.future?null:p[key]),prev:B.map(p=>p[key]),days:A.map(p=>p.day)});
+ return `<section class="ov-card cc-chart cc-trend"><div class="ov-card-head"><div><span class="ov-eyebrow">این ماه در برابر ماه قبل</span><h2>روند شهریه در ${ml(k)}</h2></div>
+  <div class="ov-seg" role="tablist"><button class="${S.trend!=='planned'?'on':''}" onclick="hzCC.trend('paid')">پرداخت‌شده</button><button class="${S.trend==='planned'?'on':''}" onclick="hzCC.trend('planned')">برنامه‌ریزی‌شده</button></div></div>
+  <div class="cc-trend-sum"><b>${T(lastA?lastA[key]:0)}</b> تا روز ${fa(todayI)}${delta!=null?` <span class="cc-delta ${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${pct(Math.abs(delta))}</span> نسبت به همین روز ${ml(pk)} (${T(lastB[key])})`:''}</div>
+  <div class="cc-legend"><span><i style="background:${C.now}"></i>${ml(k)}</span><span><i style="background:${C.prev}"></i>${ml(pk)}</span></div>
+  <div class="cc-svgwrap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="نمودار تجمعی شهریه ${ml(k)} و ${ml(pk)}" data-series='${data}'>
+  ${grid}${ticks}
+  ${todayI?`<line x1="${x(todayI)}" x2="${x(todayI)}" y1="${TP}" y2="${TP+ph}" stroke="${C.ink2}" stroke-dasharray="3 4" opacity=".5"/><text x="${x(todayI)}" y="${TP-4}" text-anchor="middle" class="cc-ax">امروز</text>`:''}
+  ${B.length?`<path d="${path(B)}" pathLength="1" class="cc-line" stroke="${C.prev}"/>`:''}
+  ${shown.length?`<path d="${path(shown)}" pathLength="1" class="cc-line" stroke="${C.now}"/><circle cx="${x(lastA.i)}" cy="${y(lastA[key])}" r="4.5" fill="${C.now}" stroke="#fff" stroke-width="2" class="cc-dot"/>`:''}
+  ${label(B[B.length-1],ml(pk),C.prev,-8)}
+  <g class="cc-hover" style="display:none"><line y1="${TP}" y2="${TP+ph}" stroke="${C.ink2}"/><circle r="4.5" fill="${C.prev}" stroke="#fff" stroke-width="2" class="h-prev"/><circle r="4.5" fill="${C.now}" stroke="#fff" stroke-width="2" class="h-now"/></g>
+  <rect x="${L}" y="${TP}" width="${pw}" height="${ph}" fill="transparent" onmousemove="hzCC.hover(event,this)" ontouchmove="hzCC.hover(event,this)" onmouseleave="hzCC.hoverEnd(this)" data-geo="${[W,L,R,TP,ph,max].join(',')}"/>
+  </svg><div class="cc-tip" hidden></div></div>
+  <p class="cc-note">تجمعی بر اساس تاریخ جلسه‌ها؛ تاریخ دقیق پرداخت در پرتال ثبت نمی‌شود. ${key==='cumPaid'?'خط این ماه تا امروز است.':'شهریهٔ برنامه‌ریزی‌شده تا روز آخر ماه ادامه دارد؛ خط این ماه فقط تا امروز کشیده شده است.'}</p>
+  <details class="cc-more"><summary>جدول داده‌ها</summary><table class="cc-fin"><thead><tr><th>روز</th><th>${ml(k)}</th><th>${ml(pk)}</th></tr></thead><tbody>${[1,5,10,15,20,25,n].filter((v,i,s)=>v<=n&&s.indexOf(v)===i).map(i=>`<tr><td>روز ${fa(i)}</td><td>${A[i-1]&&!A[i-1].future?T(A[i-1][key]):'—'}</td><td>${B[i-1]?T(B[i-1][key]):'—'}</td></tr>`).join('')}</tbody></table></details></section>`;
+}
+function progressChart(m){
+ const k=m.current,f=m.fig(k),p=m.fig(m.prevKey(k)),d=m.daily(k);if(!d)return '';
+ const tot=Math.max(1,f.planned),seg=[[f.collected,C.ok,'وصول‌شده'],[f.overdue,C.late,'معوق'],[f.upcoming,C.soon,'سررسید آینده']];
+ const r=54,c=2*Math.PI*r;let off=0;
+ const arcs=seg.map(([v,col])=>{const len=v/tot*c,gap=len>4?2:0,s=`<circle r="${r}" cx="70" cy="70" fill="none" stroke="${col}" stroke-width="14" stroke-dasharray="${Math.max(0,len-gap)} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)" class="cc-arc"/>`;off+=len;return s}).join('');
+ const elapsed=d.points.filter(x=>!x.future).length,days=d.points.length;
+ const held=d.points.reduce((a,x)=>a+x.held,0),due=m.rows.filter(r=>r.month===k&&!r.draft).reduce((a,r)=>a+r.slots.filter(s=>s.day<=m.today).length,0);
+ const bar=(label,v,max,col,foot)=>`<div class="cc-pbar"><div class="cc-pbar-head"><span>${label}</span><b>${pct(max?v/max:0)}</b></div><div class="cc-track"><i style="--w:${max?Math.min(100,v/max*100):0}%;background:${col}"></i></div><small>${foot}</small></div>`;
+ return `<section class="ov-card cc-chart cc-progress"><div class="ov-card-head"><div><span class="ov-eyebrow">پیشرفت ${ml(k)}</span><h2>وصول شهریه</h2></div></div>
+ <div class="cc-ring"><svg viewBox="0 0 140 140" role="img" aria-label="${pct(f.collectionRate)} از شهریهٔ ${ml(k)} وصول شده"><circle r="${r}" cx="70" cy="70" fill="none" stroke="#f3efed" stroke-width="14"/>${arcs}
+  <text x="70" y="70" text-anchor="middle" class="cc-ring-big">${pct(f.collectionRate)}</text><text x="70" y="90" text-anchor="middle" class="cc-ax">وصول شده</text></svg>
+  <ul class="cc-keys">${seg.map(([v,col,l])=>`<li><i style="background:${col}"></i>${l}<b>${short(v)}</b></li>`).join('')}<li class="cc-keys-prev">${ml(m.prevKey(k))}: ${pct(p.collectionRate)} وصول</li></ul></div>
+ ${bar('زمان سپری‌شده از ماه',elapsed,days,C.ink2,`روز ${fa(elapsed)} از ${fa(days)}`)}
+ ${bar('وصول از کل شهریهٔ ماه',f.collected,f.planned,C.ok,`${short(f.collected)} از ${short(f.planned)} تومان`)}
+ ${bar('حضور ثبت‌شده برای جلسه‌های گذشته',held,due,C.now,`${fa(held)} جلسهٔ برگزارشده از ${fa(due)} جلسهٔ گذشته`)}
+ </section>`;
+}
+function compareChart(m){
+ const k=m.current,pk=m.prevKey(k),f=m.fig(k),p=m.fig(pk),dk=m.daily(k),dp=m.daily(pk);
+ const day=dk?dk.points.filter(x=>!x.future).length:0,at=(d,key)=>{if(!d||!day)return 0;const pts=d.points.slice(0,day);return key==='held'?pts.reduce((a,x)=>a+x.held,0):(pts[pts.length-1]?.[key]||0)};
+ const paidA=at(dk,'cumPaid'),paidB=at(dp,'cumPaid');
+ const rows=[['شهریهٔ برنامه‌ریزی‌شده',f.planned,p.planned,true,'کل ماه'],['شهریهٔ جلسه‌های پرداخت‌شده',paidA,paidB,true,`تا روز ${fa(day)} هر دو ماه`],['سهم آموزشگاه (۴۰٪)',Math.round(paidA*.4),Math.round(paidB*.4),true,`تا روز ${fa(day)} هر دو ماه`],['هزینه‌ها',f.expenses,p.expenses,false,'ثبت‌شده در ماه']];
+ const max=niceMax(Math.max(1,...rows.flatMap(r=>[r[1],r[2]])));
+ const chip=(a,b,goodUp)=>{if(!b)return '';const d=(a-b)/b,good=(d>=0)===goodUp;return `<span class="cc-delta ${good?'up':'down'}">${d>=0?'▲':'▼'} ${pct(Math.abs(d))}</span>`};
+ const bars=rows.map(([l,a,b,g,note])=>`<div class="cc-cmp"><div class="cc-cmp-head"><span>${l}${note?`<small>${note}</small>`:''}</span>${chip(a,b,g)}</div>
+  <div class="cc-hbar" data-tip="${ml(pk)}: ${T(b)}"><i style="--w:${b/max*100}%;background:${C.prev}"></i><em>${short(b)}</em></div>
+  <div class="cc-hbar" data-tip="${ml(k)}: ${T(a)}"><i style="--w:${a/max*100}%;background:${C.now}"></i><em>${short(a)}</em></div></div>`).join('');
+ const counts=[['کلاس',f.classes,p.classes,'کل ماه'],['هنرجوی یکتا',f.learners,p.learners,'کل ماه'],['جلسهٔ برگزارشده',at(dk,'held'),at(dp,'held'),`تا روز ${fa(day)}`]];
+ return `<section class="ov-card cc-chart"><div class="ov-card-head"><div><span class="ov-eyebrow">مقایسه</span><h2>${ml(k)} در برابر ${ml(pk)}</h2></div></div>
+ <div class="cc-legend"><span><i style="background:${C.prev}"></i>${ml(pk)}</span><span><i style="background:${C.now}"></i>${ml(k)}</span></div>${bars}
+ <div class="cc-counts">${counts.map(([l,a,b,n])=>`<div><small>${l} · ${n}</small><b>${fa(a)}</b><span>${ml(pk)}: ${fa(b)} ${chip(a,b,true)}</span></div>`).join('')}</div>
+ <p class="cc-note">برای مقایسهٔ منصفانه، پرداخت‌ها و جلسه‌ها در هر دو ماه تا همان روز از ماه شمرده شده‌اند (بر اساس تاریخ جلسه).</p></section>`;
+}
+function subjectChart(m){
+ const k=m.current,pk=m.prevKey(k),now=m.performance('subject',k),prev=new Map(m.performance('subject',pk).map(x=>[x.key,x.planned]));
+ const list=now.slice(0,6),max=niceMax(Math.max(1,...list.flatMap(x=>[x.planned,prev.get(x.key)||0])));
+ return `<section class="ov-card cc-chart"><div class="ov-card-head"><div><span class="ov-eyebrow">کدام رشته بیشتر درآمد دارد؟</span><h2>شهریهٔ رشته‌ها</h2></div><button class="cc-link" onclick="hzCC.tab('perf')">همهٔ رشته‌ها ←</button></div>
+ <div class="cc-legend"><span><i style="background:${C.prev}"></i>${ml(pk)}</span><span><i style="background:${C.now}"></i>${ml(k)}</span></div>
+ ${list.map(x=>{const b=prev.get(x.key)||0;return `<div class="cc-cmp cc-sub-row"><div class="cc-cmp-head"><span>${safe(x.name)}${x.small?'<small>نمونهٔ کوچک</small>':''}</span><small>${fa(x.classes)} کلاس · ${pct(x.share)}</small></div>
+  <div class="cc-hbar" data-tip="${safe(x.name)} · ${ml(pk)}: ${T(b)}"><i style="--w:${b/max*100}%;background:${C.prev}"></i><em>${short(b)}</em></div>
+  <div class="cc-hbar" data-tip="${safe(x.name)} · ${ml(k)}: ${T(x.planned)}"><i style="--w:${x.planned/max*100}%;background:${C.now}"></i><em>${short(x.planned)}</em></div></div>`}).join('')}</section>`;
+}
+
 function commandCenter(){
  const m=build(),acts=actions(m),cur=m.fig(m.current),prev=m.fig(m.prevKey(m.current));
  const P=Object.fromEntries(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Tehran'}).formatToParts(new Date(m.today+'T12:00:00Z')).map(x=>[x.type,x.value]));
@@ -179,7 +253,8 @@ function commandCenter(){
  const shown=S.showAll?acts:acts.slice(0,3);
  const tabs=[['follow','پیگیری هنرجو',m.follow.length],['finance','مالی'],['schedule','برنامه و ظرفیت'],['perf','اساتید و رشته‌ها'],['review','مرور ماهانه'],['quality','کیفیت داده',m.issues.length]];
  const body={follow:tabFollow,finance:tabFinance,schedule:tabSchedule,perf:tabPerformance,review,quality:tabQuality}[S.tab](m);
- return `<section class="ov cc">
+ const anim=!S.animated;S.animated=true;
+ return `<section class="ov cc${anim?' cc-anim':''}">
  <div class="ov-head" role="banner"><div><span class="ov-eyebrow">${safe(`${P.weekday} ${P.day} ${P.month} ${P.year}`)}</span><h1>مرکز مدیریت آموزشگاه</h1>${brief(m,acts)}</div>
   <div class="ov-actions"><button class="primary" onclick="newStudent()">+ هنرجوی جدید</button><button onclick="newPayment()">ثبت دریافت</button><button onclick="newExpense()">ثبت هزینه</button><button class="ov-offline" onclick="document.getElementById('hz-offline')?.click()" title="ثبت حضور و غیاب، پرداخت و هزینه بدون اینترنت">⇅ حالت آفلاین</button></div></div>
  <div class="ov-kpis cc-kpis">
@@ -189,17 +264,29 @@ function commandCenter(){
   ${kpi('هنرجویان',fa(learners)+'<small>نفر</small>',`${fa(cur.classes)} کلاس · ماه قبل ${fa(prev.learners)} نفر`,'هنرجوی چندسازه یک نفر شمرده می‌شود')}
   ${kpi('امروز',fa(t.length)+'<small>کلاس</small>',`${unpaid?`<span class="down">${fa(unpaid)} بدون پرداخت</span> · `:''}حضور ${fa(marked)}/${fa(t.length)}`,'کلاس‌های منتشرشدهٔ امروز')}
  </div>
+ <div class="cc-charts cc-charts-top">${trendChart(m)}${progressChart(m)}</div>
  <section class="ov-card cc-actions"><div class="ov-card-head"><div><span class="ov-eyebrow">اولویت‌های امروز</span><h2>چه کاری اول؟</h2></div><span class="ov-chip">${fa(acts.length)} مورد</span></div>
   ${acts.length?`<ol>${shown.map(actionCard).join('')}</ol>${acts.length>3?`<button class="cc-more-btn" onclick="hzCC.all()">${S.showAll?'فقط سه اولویت اول':'نمایش '+fa(acts.length-3)+' مورد دیگر'}</button>`:''}`:'<p class="ov-empty">کار فوری‌ای نیست.</p>'}</section>
+ <div class="cc-charts">${compareChart(m)}${subjectChart(m)}</div>
  <section class="ov-card cc-tabs"><div class="cc-tabbar" role="tablist">${tabs.map(([id,l,n])=>`<button role="tab" aria-selected="${S.tab===id}" class="${S.tab===id?'on':''}" onclick="hzCC.tab('${id}')">${l}${n?` <span>${fa(n)}</span>`:''}</button>`).join('')}</div><div class="cc-tabbody">${body}</div></section>
  ${typeof attendancePanel==='function'?attendancePanel():''}
  </section>`;
 }
 
+document.addEventListener('mouseover',e=>{const t=e.target.closest?.('.cc [data-tip]');let tip=document.getElementById('cc-bartip');if(!t){if(tip)tip.hidden=true;return;}
+ if(!tip){tip=document.createElement('div');tip.id='cc-bartip';tip.className='cc-tip cc-float';document.body.append(tip);}tip.textContent=t.dataset.tip;tip.hidden=false;const r=t.getBoundingClientRect();tip.style.top=(r.top+scrollY-34)+'px';tip.style.left=(r.left+scrollX+r.width/2-tip.offsetWidth/2)+'px';});
 views.dashboard=function(){if(!admin)return legacyDashboard();try{return commandCenter();}catch(e){console.error(e);return legacyDashboard();}};
 function copyText(text){if(navigator.clipboard?.writeText)return navigator.clipboard.writeText(text).then(()=>toast('پیام کپی شد؛ خودتان ارسال کنید.'),()=>fallback(text));fallback(text);}
 function fallback(text){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();try{document.execCommand('copy');toast('پیام کپی شد؛ خودتان ارسال کنید.');}catch{toast('کپی نشد؛ متن را دستی انتخاب کنید.');}a.remove();}
 window.hzCC={
+ trend(v){S.trend=v;render();},
+ hover(e,rect){const svg=rect.ownerSVGElement,d=JSON.parse(svg.dataset.series),[W,L,R,TP,ph,max]=rect.dataset.geo.split(',').map(Number),box=svg.getBoundingClientRect(),pt=e.touches?e.touches[0]:e;
+  const px=(pt.clientX-box.left)/box.width*W,pw=W-L-R,i=Math.max(1,Math.min(d.n,Math.round((W-R-px)/pw*(d.n-1))+1)),x=W-R-(i-1)/(d.n-1)*pw,y=v=>TP+ph-v/max*ph;
+  const g=svg.querySelector('.cc-hover'),tip=svg.parentNode.querySelector('.cc-tip'),a=d.now[i-1],b=d.prev[i-1];g.style.display='';g.querySelector('line').setAttribute('x1',x);g.querySelector('line').setAttribute('x2',x);
+  for(const [c,v] of [['.h-now',a],['.h-prev',b]]){const el=g.querySelector(c);if(v==null)el.style.display='none';else{el.style.display='';el.setAttribute('cx',x);el.setAttribute('cy',y(v));}}
+  const k=hzCC.model().current;tip.hidden=false;tip.innerHTML=`<b>روز ${fa(i)}${d.days[i-1]?' · '+showDay(d.days[i-1]):''}</b><span><i style="background:${C.now}"></i>${ml(k)}: ${a==null?'—':T(a)}</span><span><i style="background:${C.prev}"></i>${ml(hzCC.model().prevKey(k))}: ${b==null?'—':T(b)}</span>`;
+  const left=x/W*box.width;tip.style.left=Math.max(0,Math.min(box.width-tip.offsetWidth,left-tip.offsetWidth/2))+'px';},
+ hoverEnd(rect){const svg=rect.ownerSVGElement;svg.querySelector('.cc-hover').style.display='none';svg.parentNode.querySelector('.cc-tip').hidden=true;},
  tab(t){S.tab=t;render();}, month(k){S.month=k;render();}, perf(b){S.perfBy=b;render();}, follow(k){S.followKind=k;render();},
  open(id){S.open=S.open===id?null:id;render();}, all(){S.showAll=!S.showAll;render();}, heat(d,h){S.heat=S.heat&&S.heat[0]===d&&S.heat[1]===h?null:[d,h];render();},
  scenario(sub,n){if(sub!=null)S.scenario.subject=sub;if(n!=null)S.scenario.n=Number(n);render();},

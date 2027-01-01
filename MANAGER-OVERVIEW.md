@@ -22,6 +22,12 @@ The buttons only navigate, open a record, copy text to the clipboard or print.
 - **Days** use Asia/Tehran. Months use the `academy_months` ranges, so fifth-week sessions are counted.
 - **Unique learners** (by `profile_id`) are counted separately from classes.
 
+## Charts (first screen)
+- **Tuition trend**: running total by day of month, this month (burgundy, up to today) against last month (blue), paid or planned. It uses session dates because payment dates are not recorded. Hover shows both values, and there is a table view.
+- **Collection progress**: ring of collected / overdue / upcoming, plus bars for month elapsed, share collected and attendance recorded.
+- **Month comparison** and **subject tuition**: paired bars. Paid tuition, the academy share and held sessions are compared **up to the same day** of both months.
+- Colours were checked with the dataviz palette validator (`#8a2a40` / `#2a6fb0` pass every check on white). Animations play on first paint only and are off under `prefers-reduced-motion`.
+
 ## Not supported by the current data
 Refunds (no table), the exact time a payment marked by hand was received, teacher availability hours and room capacity. Payroll is empty, so teacher liabilities equal earned share.
 

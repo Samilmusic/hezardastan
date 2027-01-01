@@ -231,7 +231,18 @@ function compute(input, opts = {}) {
   if (!payroll.length && liabilities.length) issue('payroll', 'هیچ تسویه‌ای با اساتید ثبت نشده؛ کل سهم اساتید بدهی باز نشان داده می‌شود.');
   if (!(input.receipts || []).length && !(input.payments || []).length) issue('cash-source', 'وصولی‌ها فقط از علامت «پرداخت‌شده» در جدول شهریه آمده‌اند (رسید یا پرداخت ثبت‌شده‌ای نیست)؛ تاریخ دقیق وصول معلوم نیست.');
 
-  return { today, current, months: monthKeys, rows, fig, mtd, bridge, forecast, performance, follow, withdrawals, pendingEnrolments, pendingReceipts, todayRows, unmarked,
+  // Day-by-day running totals of one month, by the date of each session (not the payment date, which is not recorded):
+  // planned = tuition of sessions up to that day, paid = the part of it already paid, held/absent = attendance recorded.
+  function daily(k) {
+    const info = monthInfo(k); if (!info) return null;
+    const n = Math.round((Date.parse(info.end) - Date.parse(info.start)) / 864e5) + 1, pts = Array.from({ length: n }, (_, i) => ({ i: i + 1, day: addDays(info.start, i), planned: 0, paid: 0, held: 0, absent: 0 }));
+    for (const r of rows) if (r.month === k && !r.draft) for (const sl of r.slots) { const j = Math.round((Date.parse(sl.day) - Date.parse(info.start)) / 864e5); const p = pts[j]; if (!p) continue;
+      p.planned += r.unit; if (sl.paid) p.paid += r.unit; if (sl.session?.status === 'completed') p.held++; if (sl.session?.status === 'absent') p.absent++; }
+    let a = 0, b = 0; for (const p of pts) { a += p.planned; b += p.paid; p.cumPlanned = a; p.cumPaid = b; p.future = p.day > today; }
+    return { key: k, start: info.start, end: info.end, points: pts };
+  }
+
+  return { today, current, months: monthKeys, rows, fig, daily, mtd, bridge, forecast, performance, follow, withdrawals, pendingEnrolments, pendingReceipts, todayRows, unmarked,
     heat: [...heat.values()], weekly, gaps, liabilities, issues, teacherName, learnerKey, prevKey, nextKey, shares: { teacher: TEACHER_SHARE, academy: ACADEMY_SHARE } };
 }
 return { compute, tehranDay, normKey, prevKey, nextKey };

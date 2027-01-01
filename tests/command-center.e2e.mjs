@@ -19,6 +19,17 @@ check('collected never exceeds planned and overdue is part of what is due', mode
 check('multi-instrument learners counted once', model.learners < model.classes, JSON.stringify(model));
 check('duplicate receipt reported and counted once', model.dup);
 check('archived learners appear as withdrawals with reasons', model.withdrawals > 0);
+// charts: trend with hover tooltip, collection progress, month comparison and subjects, all from the same model
+check('four charts on the overview', await p.locator('.cc-chart').count() === 4 && await p.locator('.cc-trend svg path.cc-line').count() === 2);
+const ring = await p.evaluate(() => { const m = hzCC.model(), f = m.fig(m.current); return { rate: f.collectionRate, text: document.querySelector('.cc-ring-big').textContent }; });
+check('progress ring shows the real collection rate', ring.text.includes(String(Math.round(ring.rate * 100)).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d])), JSON.stringify(ring));
+const box = await p.locator('.cc-trend rect').boundingBox(); await p.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
+check('trend tooltip on hover', /روز/.test(await p.locator('.cc-trend .cc-tip').innerText()) && await p.locator('.cc-trend .cc-tip').isVisible());
+const sameDay = await p.evaluate(() => { const m = hzCC.model(), n = m.daily(m.current).points.filter(x => !x.future).length, want = money(m.daily(m.prevKey(m.current)).points[n - 1].cumPaid);
+  const tip = [...document.querySelectorAll('.cc-chart .cc-cmp')].find(e => e.textContent.includes('جلسه‌های پرداخت‌شده')).querySelectorAll('.cc-hbar')[0].dataset.tip; return { ok: tip.includes(want), tip, want }; });
+check('comparison uses the same day of last month', sameDay.ok, JSON.stringify(sameDay));
+await p.getByRole('button', { name: 'برنامه‌ریزی‌شده' }).first().click(); check('trend measure toggle', await p.locator('.cc-trend .ov-seg button.on').innerText() === 'برنامه‌ریزی‌شده');
+check('animation plays on first paint only', await p.locator('.cc.cc-anim').count() === 0);
 // drill-down: the overdue action lists learners and opens one learner's tuition record
 const overdue = p.locator('.cc-action', { hasText: 'سررسیدشده' });
 await overdue.locator('.cc-toggle').click();
