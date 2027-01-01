@@ -69,16 +69,10 @@ function actionCard(a){
  <div class="cc-action-btns"><button class="cc-toggle" aria-expanded="${open}" onclick="hzCC.open('${a.id}')">${open?'بستن فهرست':'مشاهدهٔ '+fa(a.items.length)+' مورد'}</button>${a.go?`<button onclick="${a.go}">${a.cta} ←</button>`:''}</div>${open?evidence(a):''}</li>`;
 }
 function brief(m,acts){
- const t=m.todayRows,unpaid=t.filter(x=>!x.paid).length,marked=t.filter(x=>x.session&&x.session.status!=='scheduled').length,cur=m.fig(m.current);
- const h=Number(new Intl.DateTimeFormat('en-US',{hour:'numeric',hour12:false,timeZone:'Asia/Tehran'}).format(new Date()));
- const hello=h<12?'صبح بخیر':h<17?'روز بخیر':'عصر بخیر';
- const parts=[t.length?`امروز ${fa(t.length)} کلاس دارید${unpaid?`؛ ${fa(unpaid)} کلاس هنوز شهریهٔ امروز را نپرداخته`:'؛ شهریهٔ همه پرداخت شده'}${marked?` و حضور ${fa(marked)} کلاس ثبت شده است`:''}.`:'امروز کلاسی در برنامه نیست.'];
- if(cur.overdue)parts.push(`${T(cur.overdue)} از شهریهٔ ${ml(m.current)} سررسید شده و وصول نشده است.`);
- const waiting=[m.pendingEnrolments.length&&fa(m.pendingEnrolments.length)+' ثبت‌نام',m.pendingReceipts.length&&fa(m.pendingReceipts.length)+' رسید'].filter(Boolean);
- if(waiting.length)parts.push(waiting.join(' و ')+' منتظر تأیید است.');
- if(m.unmarked.length)parts.push(`حضور ${fa(m.unmarked.length)} جلسهٔ گذشته ثبت نشده است.`);
+ const t=m.todayRows,unpaid=t.filter(x=>!x.paid).length,cur=m.fig(m.current);
+ const chip=(n,label,kind='')=>n?`<span class="cc-brief-chip ${kind}"><b>${fa(n)}</b> ${label}</span>`:'';
  const quality=m.issues.filter(i=>['incomplete','not-ready','no-billing','draft'].includes(i.kind)).length;
- return `<p class="cc-brief"><b>${hello}.</b> ${parts.join(' ')}${quality?` <a onclick="hzCC.tab('quality')">${fa(quality)} هشدار کیفیت داده</a>`:''}</p>`;
+ return `<div class="cc-brief"><p>${t.length?`امروز ${fa(t.length)} کلاس دارید`:'امروز کلاسی در برنامه نیست'}</p><div class="cc-brief-chips">${chip(unpaid,'بدون پرداخت','attn')}${chip(m.pendingEnrolments.length,'ثبت‌نام منتظر')}${chip(m.pendingReceipts.length,'رسید منتظر')}${chip(m.unmarked.length,'حضور ثبت نشده')}${quality?`<button class="cc-brief-chip" onclick="hzCC.tab('quality')">${fa(quality)} هشدار داده</button>`:''}</div></div>`;
 }
 
 // ---------------------------------------------------------------- tabs
@@ -175,7 +169,7 @@ function tabQuality(m){
 }
 
 // ---------------------------------------------------------------- charts (SVG, drawn from the same model; no library)
-const C={now:'#8a2a40',prev:'#2a6fb0',ok:'#2f6b55',late:'#b45309',soon:'#d8d0cc',grid:'#eee9e6',ink:'#2b2527',ink2:'#6b6264'};
+const C={now:'#783649',prev:'#647f9a',ok:'#307263',late:'#b67c40',soon:'#dce1e6',grid:'#edf0f3',ink:'#232a33',ink2:'#626c78'};
 const niceMax=v=>{if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return ([1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(x=>f<=x+1e-9))*p};
 function trendChart(m){
  const k=m.current,pk=m.prevKey(k),a=m.daily(k),b=m.daily(pk);if(!a)return '';
@@ -249,26 +243,41 @@ function subjectChart(m){
 }
 
 function financeSummary(m){
- const k=S.month||m.current,f=m.fig(k),d=f.expenseDetail,p=m.fig(m.prevKey(k));
+ const k=S.month||m.current,f=m.fig(k),d=f.expenseDetail;
  const choices=m.months.filter(x=>x<=m.current||x===k);
- const full=(n)=>T(n);
- const tile=(label,value,foot,kind='')=>`<article class="cc-money-tile ${kind}"><span>${label}</span><strong>${value}</strong><small>${foot}</small></article>`;
- const previous=p.cashResult,delta=f.cashResult-previous,hasPrev=m.months.includes(m.prevKey(k));
- const netNote=hasPrev&&k!==m.current?`${delta>=0?'افزایش':'کاهش'} ${full(Math.abs(delta))} نسبت به ماه قبل`:'سهم آموزشگاه منهای هزینه‌های ثبت‌شده';
+ const total=f.collected,share=total?Math.max(0,Math.min(100,f.academyCash/total*100)):0,teacher=total?100-share:0;
+ const spendRatio=f.academyCash>0?Math.max(0,Math.min(100,f.expenses/f.academyCash*100)):f.expenses>0?100:0;
+ const overspend=Math.max(0,-f.cashResult);
+ const moneyValue=n=>`<bdi dir="ltr">${fa(n)}</bdi><small>تومان</small>`;
+ const icon=(kind)=>({gross:'<path d="M4 7h16v11H4zM8 7V5h8v2M8 13h8"/>',academy:'<path d="M4 19h16M6 19V8l6-4 6 4v11M10 19v-5h4v5"/>',teacher:'<circle cx="12" cy="7" r="3"/><path d="M5 19v-2a7 7 0 0 1 14 0v2"/>',salary:'<path d="M5 5h14v14H5zM8 9h8M8 13h8M8 16h4"/>',expense:'<path d="M5 5h14v14H5zM9 9h6M9 13h6M9 17h4"/>'}[kind]||'');
+ const tile=(kind,label,n,isMissing=false)=>`<article class="cc-money-tile cc-metric-${kind}"><span class="cc-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icon(kind)}</svg></span><div><span>${label}</span><strong>${isMissing?'<b class="cc-unrecorded">ثبت نشده</b>':moneyValue(n)}</strong></div></article>`;
+ const donut=`<svg class="cc-fin-donut" viewBox="0 0 140 140" role="img" aria-label="توزیع شهریه: سهم استاد ${T(f.teacherShare)}، سهم آموزشگاه ${T(f.academyCash)}"><circle cx="70" cy="70" r="53" fill="none" stroke="#e8eaed" stroke-width="16"/>${total>0?`<circle cx="70" cy="70" r="53" fill="none" pathLength="100" stroke="#7a8492" stroke-width="16" stroke-dasharray="${teacher} ${100-teacher}" transform="rotate(-90 70 70)"/><circle cx="70" cy="70" r="53" fill="none" pathLength="100" stroke="#783649" stroke-width="16" stroke-dasharray="${share} ${100-share}" stroke-dashoffset="${-teacher}" transform="rotate(-90 70 70)"/>`:''}<text x="70" y="66" text-anchor="middle" class="cc-donut-value">${total>0?pct(share/100):'—'}</text><text x="70" y="83" text-anchor="middle" class="cc-donut-caption">سهم آموزشگاه</text></svg>`;
  return `<section class="ov-card cc-money" aria-label="خلاصه مالی مدیریت">
-  <div class="cc-money-head"><div><span class="ov-eyebrow">حساب و کتاب آموزشگاه</span><h2>خلاصه مالی ${ml(k)}</h2><p>${k===m.current?'تا امروز · فقط مبالغ ثبت‌شده':'گزارش ماه انتخاب‌شده'}؛ همهٔ مبالغ به تومان</p></div>
-  <label class="cc-month-select">ماه گزارش <select aria-label="ماه خلاصه مالی" onchange="hzCC.month(this.value)">${choices.map(x=>`<option value="${x}" ${x===k?'selected':''}>${ml(x)}</option>`).join('')}</select></label></div>
-  <div class="cc-money-grid">
-   ${tile('سود خالص آموزشگاه',full(f.cashResult),netNote,f.cashResult<0?'cc-profit is-loss':'cc-profit')}
-   ${tile('سهم آموزشگاه · ۴۰٪',full(f.academyCash),'از شهریهٔ وصول‌شده؛ پیش از هزینه‌ها','cc-academy')}
-   ${tile('هزینه اساتید · سهم ۶۰٪',full(f.teacherShare),`دستمزد ثبت‌شدهٔ جلسات: ${full(f.teacherEarned)}`)}
-   ${tile('حقوق منشی',d.secretaryCount?full(d.secretary):'ثبت نشده',d.secretaryCount?`${fa(d.secretaryCount)} هزینهٔ ثبت‌شده`:'در هزینه‌های این ماه رکوردی نیست')}
-   ${tile('سایر هزینه‌های آموزشگاه',full(d.other),`مجموع هزینه‌ها: ${full(f.expenses)}`)}
-   ${tile('کل شهریهٔ وصول‌شده',full(f.collected),`برنامه‌ریزی‌شده: ${full(f.planned)}`)}
+  <div class="cc-money-head"><div><h2>خلاصه مالی</h2><p>${k===m.current?'تا امروز':'ماه انتخاب‌شده'} · ${ml(k)}</p></div>
+  <label class="cc-month-select"><span class="cc-sr">ماه گزارش</span><select aria-label="ماه خلاصه مالی" onchange="hzCC.month(this.value)">${choices.map(x=>`<option value="${x}" ${x===k?'selected':''}>${ml(x)}</option>`).join('')}</select></label></div>
+  <article class="cc-money-tile cc-profit ${f.cashResult<0?'is-loss':''}">
+    <div><span class="cc-profit-label">سود خالص آموزشگاه</span><strong>${moneyValue(f.cashResult)}</strong><small class="cc-profit-unit">از درآمد وصول‌شده، پس از هزینه‌های ثبت‌شده</small></div>
+    <span class="cc-profit-status">${!d.secretaryCount?'حقوق منشی ثبت نشده':f.cashResult<0?'کسری هزینه':'نتیجه ثبت‌شده'}</span>
+  </article>
+  <div class="cc-money-visual">
+    <div class="cc-fin-flow"><div class="cc-flow-heading"><span>کل شهریهٔ وصول‌شده</span><b>${moneyValue(total)}</b></div>
+      <div class="cc-flow-chart">${donut}<div class="cc-flow-legend">
+      ${tile('teacher','هزینه اساتید · سهم ۶۰٪',f.teacherShare)}
+      ${tile('academy','سهم آموزشگاه · ۴۰٪',f.academyCash)}
+      </div></div>
+      <div class="cc-spend-heading"><span>مصرف سهم آموزشگاه</span><b>${moneyValue(f.expenses)}</b></div>
+      <div class="cc-spend-track" role="img" aria-label="هزینه‌های ثبت‌شده ${T(f.expenses)}، مانده ${T(f.cashResult)}"><i class="cc-spend-fill" style="width:${spendRatio}%"></i><i class="cc-remaining-fill" style="width:${100-spendRatio}%"></i></div>
+      <div class="cc-spend-legend"><span><i></i>هزینه‌ها</span><span><i></i>مانده</span>${overspend?`<strong>کسری: ${moneyValue(overspend)}</strong>`:''}</div>
+    </div>
+    <div class="cc-money-breakdown"><div class="cc-flow-heading"><span>درآمد و هزینه</span><small>تومان</small></div>
+      ${tile('gross','تسویه ثبت‌شدهٔ اساتید',f.teacherSettled)}
+      ${tile('salary','حقوق منشی',d.secretary,!d.secretaryCount)}
+      ${tile('expense','سایر هزینه‌های آموزشگاه',d.other)}
+      <div class="cc-expense-total"><span>کل هزینه‌های ثبت‌شده</span><b>${moneyValue(f.expenses)}</b></div>
+    </div>
   </div>
-  <div class="cc-money-equation"><span>نحوهٔ محاسبهٔ سود خالص</span><b>${full(f.academyCash)} <i>−</i> ${full(f.expenses)} <i>=</i> ${full(f.cashResult)}</b><small>سهم اساتید قبلاً از کل وصولی جدا شده؛ دوباره از سود کم نمی‌شود. حقوق منشی در هزینه‌ها منظور شده است؛ هزینهٔ ثبت‌نشده در این محاسبه نیست.</small></div>
-  <div class="cc-money-bottom"><span>تسویهٔ ثبت‌شدهٔ اساتید در ${ml(k)}: <b>${full(f.teacherSettled)}</b><small>بر اساس تاریخ ثبت تسویه، نه ماه تدریس</small></span><button class="cc-fin-detail" onclick="hzCC.financeDetails()">ریز درآمد و هزینه‌ها</button><button onclick="newExpense()">ثبت هزینه</button><button onclick="go('teachers')">تسویه با اساتید</button></div>
-  ${!d.secretaryCount?'<p class="cc-money-warning">حقوق منشی این ماه ثبت نشده است. سود خالص فقط بر اساس هزینه‌های موجود محاسبه شده و ممکن است کامل نباشد.</p>':''}
+  <div class="cc-fin-actions"><button class="cc-fin-detail" onclick="hzCC.financeDetails()">جزئیات مالی</button><button onclick="newExpense()">ثبت هزینه</button><button onclick="go('teachers')">تسویه اساتید</button></div>
+  <details class="cc-money-info"><summary>نحوه محاسبه و جزئیات تسویه</summary><div><p>سود خالص = سهم آموزشگاه (${T(f.academyCash)}) − هزینه‌های ثبت‌شده (${T(f.expenses)}). سهم استاد دوباره از سود کم نمی‌شود.</p><p>دستمزد ثبت‌شده جلسات: <b>${T(f.teacherEarned)}</b> · تسویه‌ها بر اساس تاریخ ثبت: <b>${T(f.teacherSettled)}</b>.</p><p>هزینهٔ ثبت‌نشده، از جمله حقوق منشی، در نتیجه منظور نمی‌شود.</p></div></details>
   </section>`;
 }
 function commandCenter(){

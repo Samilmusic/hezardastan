@@ -10,9 +10,10 @@ async function page(viewport, role = 'admin') { const c = await browser.newConte
 const p = await page({ width: 1366, height: 900 });
 const writes = m.log.length;
 check('opens on the command center', await p.locator('.cc h1').innerText() === 'مرکز مدیریت آموزشگاه');
-check('daily brief names today\'s classes and overdue tuition', /امروز .* کلاس دارید/.test(await p.locator('.cc-brief').innerText()) && /سررسید شده/.test(await p.locator('.cc-brief').innerText()));
+check('daily brief names today\'s classes and overdue tuition', /امروز .* کلاس دارید/.test(await p.locator('.cc-brief').innerText()) && /بدون پرداخت/.test(await p.locator('.cc-brief').innerText()));
 check('six essential financial figures and three operational KPIs', await p.locator('.cc-money-tile').count() === 6 && await p.locator('.cc-kpis .ov-kpi').count() === 3);
 check('financial overview labels and recorded secretary cost are visible', await p.locator('.cc-money').innerText().then(txt=>['سود خالص آموزشگاه','سهم آموزشگاه','هزینه اساتید','حقوق منشی','سایر هزینه‌های آموزشگاه','کل شهریه','۱۸٬۰۰۰٬۰۰۰'].every(x=>txt.includes(x))));
+check('finance visual split and spending track present', await p.locator('.cc-fin-donut').count()===1 && await p.locator('.cc-spend-track').count()===1);
 check('financial tiles match exact model', await p.evaluate(()=>{const m=hzCC.model(),f=m.fig(m.current);return document.querySelector('.cc-profit strong').textContent.includes(money(f.cashResult)) && f.expenseDetail.secretary===18000000;}));
 const top = await p.locator('.cc-kpis').boundingBox(); check('KPIs and first action above the fold', top.y + top.height < 900 && (await p.locator('.cc-action').first().boundingBox()).y < 1100);
 check('exactly three actions until asked for more', await p.locator('.cc-action').count() === 3);
