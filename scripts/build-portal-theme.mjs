@@ -1,12 +1,8 @@
 // Builds dist/portal-theme.css: the burgundy theme of the portal (portal.html).
 //
-// The portal's stylesheets were written over time for a walnut/brass/sage look and carry ~850 literal colours.
-// Rather than restyle each page by hand, this script reads those stylesheets in the order portal.html loads them and,
-// for every rule that sets a warm (walnut, brass, parchment) or green/teal colour, writes the same rule again with the
-// colour moved onto the burgundy hue at the same lightness. So light stays light, dark stays dark and contrast is kept;
-// only the hue family changes. Neutral greys and reds (errors) are left alone.
-//   · light surfaces, hairlines and text become a quiet warm neutral (stone), so burgundy is never the background
-//   · mid accents become a muted rose-grey; buttons and strong accents take real burgundy
+// Neutral-first portal color system: preserve original semantic success/warning/error colors, use slate neutrals for
+// surfaces, outlines, text and non-interactive decorative fills. Burgundy is reserved for clear interactive accents.
+// Existing selector specificity and lightness are preserved; the hand-written brand layer supplies shell details.
 // portal.html loads the result after every page stylesheet and before portal-brand.css (hand-written, wins last).
 // Only the final value of each selector/property/media is converted, so a later rule that removes a colour still wins.
 // Run: node scripts/build-portal-theme.mjs   (--check: fail if dist/portal-theme.css is out of date)
@@ -34,20 +30,18 @@ function parse(tok) { let h = tok.slice(1); if (h.length <= 4) h = [...h].map(c 
   return { rgb: [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1 }; }
 const hex = (rgb, a = 1) => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('') + (a < 0.999 ? Math.round(a * 255).toString(16).padStart(2, '0') : '');
 
-const BURGUNDY = toLch(parse('#7a1f33').rgb), HUE = BURGUNDY[2], STONE = toLch(parse('#8a8178').rgb)[2];
+const BURGUNDY = toLch(parse('#7a1f33').rgb), HUE = BURGUNDY[2], STONE = toLch(parse('#77818c').rgb)[2];
 const deg = h => ((h * 180 / Math.PI) + 360) % 360;
 // walnut, brass, parchment (~35°–115° in OKLCH) and sage/teal (~130°–220°). Reds (<35° or >330°) and blues stay.
 const moves = h => { const d = deg(h); return d >= 35 && d <= 220; };
 export function burgundy(tok, role = 'paint') {
   const { rgb, a } = parse(tok), [L, C, h] = toLch(rgb);
-  if (C < 0.006 || !moves(h)) return tok;
-  // Burgundy is the accent, not the paint: surfaces, hairlines and text become a quiet warm neutral (stone) and only
-  // strong colours (buttons, active states, key figures) take real burgundy chroma.
-  let C2, H2 = HUE;
-  if (L >= 0.8) { C2 = Math.min(C * 0.3, 0.006); H2 = STONE; }                          // page, cards, panels, hairlines
-  else if (role === 'text') { C2 = Math.min(C * 0.5, 0.02); H2 = STONE; }               // body text → warm charcoal
-  else if (L >= 0.6) { C2 = Math.min(Math.max(C * 0.6, 0.025), 0.045); }                // mid accents → muted rose-grey
-  else C2 = Math.min(Math.max(C * 1.6, 0.1), 0.13);                                     // buttons and strong accents → burgundy
+  if (role === 'semantic' || C < 0.006 || !moves(h)) return tok;
+  // Accent only for purposeful interactive controls. Neutral slate elsewhere; preserve source lightness.
+  let C2 = Math.min(C * 0.35, 0.012), H2 = STONE;
+  if (role === 'accent' && L < 0.78) {
+    H2 = HUE; C2 = L < 0.60 ? Math.min(Math.max(C * 1.1, 0.07), 0.11) : Math.min(C, 0.035);
+  } else if (L >= 0.80) { C2 = Math.min(C * 0.25, 0.006); }
   return hex(fromLch(L, C2, H2), a);
 }
 
@@ -81,8 +75,10 @@ const outside = (value, fn) => { let out = '', last = 0; const re = /url\((?:"[^
   while ((m = re.exec(value))) { out += fn(value.slice(last, m.index)) + m[0]; last = m.index + m[0].length; } return out + fn(value.slice(last)); };
 const COLORED = /^(color|background(-color|-image)?|border(-[a-z]+)*|outline(-color)?|fill|stroke|stop-color|box-shadow|text-shadow|caret-color|accent-color|text-decoration(-color)?|-webkit-text-fill-color|scrollbar-color|--[a-z0-9-]+)$/;
 const family = p => p.startsWith('--') ? p : p.startsWith('background') ? 'background' : p.replace(/-(color|style|width)$/, '');
-function convert(value, prop) {
-  const role = /^(color|caret-color|-webkit-text-fill-color|text-decoration(-color)?)$/.test(prop) || /^--.*(ink|text|muted|fg)/.test(prop) ? 'text' : 'paint';
+function convert(value, prop, selector = '') {
+  const semantic = /(?:\.(?:badge|status|success|error|danger|warn|warning|positive|negative|paid|unpaid|absent|present|completed|cancelled|approved|rejected|pending)(?:[-_\s.:[>,#]|$)|\[data-(?:state|status)=|#error\b)/i.test(selector);
+  const accent = /(?:\.primary\b|\.active\b|\.selected\b|\.on\b|\[aria-selected=['"]?true|:checked)/i.test(selector) || /^(accent-color|caret-color)$/.test(prop);
+  const role = semantic ? 'semantic' : accent ? 'accent' : 'paint';
   return outside(value, s => s.replace(COLOR, t => burgundy(t, role)).replace(RGBA, (m, r, g, b, a) => {
     const t = burgundy(hex([r, g, b].map(Number)), role); if (t.toLowerCase() === hex([r, g, b].map(Number))) return m;
     const [R, G, B] = parse(t).rgb; return a == null ? `rgb(${R},${G},${B})` : `rgba(${R},${G},${B},${a})`; }));
@@ -96,8 +92,8 @@ export function build() {
       if (final.has(key)) order.splice(order.indexOf(key), 1); final.set(key, { media, sel: n.sel, prop: d.prop, value: d.value, f }); order.push(key); } } };
   // style.css opens with a stray fragment of an old @import (…display=swap');) that browsers skip
   for (const f of FILES) walk(parseCss(read(f).replace(/^[^{}]*?'\);\s*\n/, '')), '', f);
-  let out = '/* آوای هزاردستان — portal burgundy theme. Generated by scripts/build-portal-theme.mjs from the portal stylesheets; do not edit by hand. */\n', file = '';
-  for (const key of order) { const r = final.get(key), v = convert(r.value, r.prop); if (v === r.value) continue;
+  let out = '/* آوای هزاردستان — portal neutral-first theme. Generated by scripts/build-portal-theme.mjs from the portal stylesheets; do not edit by hand. */\n', file = '';
+  for (const key of order) { const r = final.get(key), v = convert(r.value, r.prop, r.sel); if (v === r.value) continue;
     if (r.f !== file) { out += '/* ' + r.f + ' */\n'; file = r.f; }
     const sel = LATE.includes(r.f) ? split(r.sel, ',').map(x => ':root ' + x.trim()).join(',') : r.sel;
     const rule = sel + '{' + r.prop + ':' + v + '}';
