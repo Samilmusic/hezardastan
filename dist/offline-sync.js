@@ -9,7 +9,7 @@
    Server rules stay the only authority: a queued record the server refuses is shown, never forced. */
 (()=>{
 'use strict';
-const FLAG='hz-offline-device', OWNER_KEY='hz-offline-owner', SHELL_VERSION='20270107';
+const FLAG='hz-offline-device', OWNER_KEY='hz-offline-owner', SHELL_VERSION='20270110';
 const MONTHPAY='/rest/v1/rpc/office_monthly_payment';
 const provisional=new Map();
 let shellReady=false, storagePersistent=null;
@@ -317,18 +317,32 @@ portalSignOut=async function(){
 
 // ---------- service worker: keep the portal's own files when offline mode is on
 let shellTask=null;
-function keepShell(){if(shellTask)return shellTask;shellTask=prepareShell().finally(()=>{shellTask=null;});return shellTask;}
+function markShell(ok){shellReady=!!ok;try{if(ok)localStorage.setItem('hz-offline-shell-ready',SHELL_VERSION);else localStorage.removeItem('hz-offline-shell-ready')}catch{}paint();}
+function keepShell(){if(shellTask)return shellTask;shellTask=prepareShell().catch(e=>{markShell(false);throw e}).finally(()=>{shellTask=null;});return shellTask;}
+function workerMessage(worker,message,timeout=35000){
+ return new Promise((ok,no)=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();no(Error('ذخیره فایل‌های آفلاین کامل نشد'))},timeout);
+ channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();ok(e.data?.protocol===2&&e.data?.ok===true);};
+ worker.postMessage(message,[channel.port2]);});
+}
+async function refreshPersistence(){
+ try{storagePersistent=navigator.storage?.persisted?await navigator.storage.persisted():false;}catch{storagePersistent=false;}paint();
+}
+async function checkSavedShell(){
+ if(!('serviceWorker' in navigator)){markShell(false);return;}
+ try{const reg=await navigator.serviceWorker.getRegistration('/');const worker=reg?.active||navigator.serviceWorker.controller;markShell(!!worker&&await workerMessage(worker,{type:'offline-shell-status'},10000));}
+ catch{markShell(false);}
+}
 async function prepareShell(){
  if(!('serviceWorker' in navigator))throw Error('این مرورگر از حالت آفلاین پشتیبانی نمی‌کند.');
+ markShell(false);
  const reg=await navigator.serviceWorker.register('/sw.js');
  await navigator.serviceWorker.ready;
  const here=location.origin;
  const required=[here+'/portal',here+'/portal.html',...Array.from(document.querySelectorAll('script[src],link[rel=stylesheet][href]')).map(e=>e.src||e.href).filter(u=>u.startsWith(here+'/'))];
  const urls=[...new Set([...required,location.href.split('#')[0],...performance.getEntriesByType('resource').map(e=>e.name).filter(u=>u.startsWith(here+'/')&&!/\/sw\.js/.test(u))])];
  const worker=reg.active||navigator.serviceWorker.controller;if(!worker)throw Error('آماده‌سازی مرورگر کامل نشده است.');
- const channel=new MessageChannel();
- await new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('ذخیره فایل‌های آفلاین کامل نشد')),35000);channel.port1.onmessage=e=>{clearTimeout(timer);e.data?.ok?ok():no(Error('بخشی از فایل‌های ضروری آفلاین ذخیره نشد'));};worker.postMessage({type:'offline-shell',urls,required},[channel.port2]);});
- shellReady=true;try{localStorage.setItem('hz-offline-shell-ready',SHELL_VERSION)}catch{}paint();
+ if(!await workerMessage(worker,{type:'offline-shell',urls,required},45000))throw Error('بخشی از فایل‌های ضروری آفلاین ذخیره نشد؛ صفحه را آنلاین دوباره باز کنید.');
+ await refreshPersistence();markShell(true);
 }
 async function dropShell(){if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.getRegistration('/');reg?.active?.postMessage({type:'offline-clear'});}}
 
@@ -340,7 +354,7 @@ style.textContent=`#hz-offline{position:fixed;inset-inline-start:12px;bottom:12p
 #hz-offline-panel{max-width:min(560px,94vw);border:0;border-radius:14px;padding:18px}#hz-offline-panel h3{margin:0 0 8px}#hz-offline-panel ul{padding:0;list-style:none;max-height:50vh;overflow:auto}
 #hz-offline-panel li{border:1px solid #e2ddd0;border-radius:10px;padding:8px 10px;margin:6px 0}#hz-offline-panel li small{display:block;color:#8a1c1c}#hz-offline-panel .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}`;
 document.head.append(style);
-try{shellReady=localStorage.getItem('hz-offline-shell-ready')===SHELL_VERSION}catch{}
+// A local flag alone cannot prove the browser still has every cached file.
 const pill=document.createElement('button');pill.id='hz-offline';pill.type='button';pill.hidden=true;document.body.append(pill);
 const panel=document.createElement('dialog');panel.id='hz-offline-panel';document.body.append(panel);
 let painting=null;
@@ -363,7 +377,7 @@ async function fillPanel(){
   return;
  }
  const items=await userOutbox();
- panel.innerHTML=`<h3>حالت آفلاین ${offline?'· بدون اینترنت':'· آنلاین'}</h3>${admin?'<button class="primary" data-act="monthly-pay">ثبت دریافت شهریه ماهانه</button>':''}<p class="sub">${shellReady?'فایل‌های ضروری روی دستگاه ذخیره شده‌اند.':'هنوز آماده‌سازی کامل نشده؛ در حالت آنلاین باز بمانید.'} حتی پس از بستن مرورگر، از همین مرورگر و همان حساب ادامه دهید؛ خروج و پاک کردن ذخیره سایت ممنوع تا ارسال کامل. ${storagePersistent===false?'مرورگر پایداری ذخیره را تضمین نکرده است؛ نسخه کاغذی رسیدها را نگه دارید.':''}</p><p>${items.length?'مواردی که هنوز به سرور نرسیده‌اند، به ترتیب ثبت:':'همهٔ موارد به سرور ارسال شده است.'}</p><ul>${items.map(x=>`<li><b>${LABEL[x.kind]}</b> · ${esc(describe(x))}<br><span>${new Date(x.at).toLocaleString('fa-IR')}</span>${x.status==='failed'?`<small>${esc(x.error)}</small><div class="row"><button data-act="retry" data-seq="${x.seq}">دوباره بفرست</button><button data-act="drop" data-seq="${x.seq}">حذف این مورد</button></div>`:''}</li>`).join('')}</ul><div class="row">${authBlocked?'<button class="primary" data-act="reauth">ورود دوباره برای ارسال</button>':''}${!offline?'<button class="primary" data-act="sync">ارسال الان</button><button data-act="prepare">آماده‌سازی دوباره</button>':'<button data-act="probe">بررسی اتصال</button>'}<button data-act="off">خاموش کردن حالت آفلاین</button><button data-act="close">بستن</button></div>`;
+ panel.innerHTML=`<h3>حالت آفلاین ${offline?'· بدون اینترنت':'· آنلاین'}</h3>${admin?'<button class="primary" data-act="monthly-pay">ثبت دریافت شهریه ماهانه</button>':''}<p class="sub">${shellReady?'فایل‌های ضروری روی دستگاه ذخیره شده‌اند.':'هنوز آماده‌سازی کامل نشده؛ در حالت آنلاین باز بمانید.'} حتی پس از بستن مرورگر، از همین مرورگر و همان حساب ادامه دهید؛ خروج و پاک کردن ذخیره سایت ممنوع تا ارسال کامل. ${storagePersistent!==true?'مرورگر پایداری ذخیره را تضمین نکرده است؛ نسخه کاغذی رسیدها را نگه دارید.':''}</p><p>${items.length?'مواردی که هنوز به سرور نرسیده‌اند، به ترتیب ثبت:':'همهٔ موارد به سرور ارسال شده است.'}</p><ul>${items.map(x=>`<li><b>${LABEL[x.kind]}</b> · ${esc(describe(x))}<br><span>${new Date(x.at).toLocaleString('fa-IR')}</span>${x.status==='failed'?`<small>${esc(x.error)}</small><div class="row"><button data-act="retry" data-seq="${x.seq}">دوباره بفرست</button><button data-act="drop" data-seq="${x.seq}">حذف این مورد</button></div>`:''}</li>`).join('')}</ul><div class="row">${authBlocked?'<button class="primary" data-act="reauth">ورود دوباره برای ارسال</button>':''}${!offline?'<button class="primary" data-act="sync">ارسال الان</button><button data-act="prepare">آماده‌سازی دوباره</button>':'<button data-act="probe">بررسی اتصال</button>'}<button data-act="off">خاموش کردن حالت آفلاین</button><button data-act="close">بستن</button></div>`;
 }
 pill.onclick=async()=>{await fillPanel();if(!panel.open)panel.showModal();};
 panel.onclick=async e=>{
@@ -387,7 +401,12 @@ panel.onclick=async e=>{
 const baseRender=render;
 render=function(...a){const r=baseRender.apply(this,a);if($('loginbtn').onclick===baseSignOut)$('loginbtn').onclick=portalSignOut;paint();return r;};
 window.addEventListener('online',()=>{if(enabled())reachable().then(ok=>{if(ok)setOffline(false);});});
-if(enabled()&&navigator.onLine!==false)window.addEventListener('load',()=>keepShell().catch(()=>{}),{once:true});
+if(enabled()){
+ refreshPersistence();
+ if(navigator.onLine===false)checkSavedShell();
+ else window.addEventListener('load',()=>keepShell().catch(async()=>{if(!await reachable())await checkSavedShell();}),{once:true});
+ navigator.serviceWorker?.addEventListener('controllerchange',()=>{Promise.resolve(shellTask).catch(()=>{}).then(()=>{if(enabled()&&navigator.onLine!==false)keepShell().catch(()=>{});});});
+}
 window.HezardastanOffline={sync,outbox:()=>userOutbox(),isOffline:()=>offline,enabled,classify,openPayment:openOfficePayment,canPay:(sid,day)=>enabled()&&admin&&monthRows.some(t=>t.student_id===sid&&t.dates.includes(day)&&mayPay(t,t.dates.indexOf(day)+1)),isPendingSlot:(id,n)=>[...provisional.values()].some(v=>v.tuition===id&&v.slot===n)};
 paint();
 })();
