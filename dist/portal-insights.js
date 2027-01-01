@@ -107,10 +107,14 @@ function tabFinance(m){
  ${line('تخفیف‌ها و اعتبار نوتکس',T(f.discount+f.credit),'از شهریهٔ پایه کم شده است')}
  ${line('سهم اساتید (۶۰٪ وصولی)',T(f.teacherShare))}
  ${line('سهم آموزشگاه (۴۰٪ وصولی)',T(f.academyCash))}
- ${line('هزینه‌های ثبت‌شده',T(f.expenses))}
- ${line('نتیجهٔ نقدی آموزشگاه (واقعی)',T(f.cashResult),'۴۰٪ وصولی منهای هزینه‌ها',f.cashResult<0?'neg strong':'strong')}
+ ${line('دستمزد محاسبه‌شدهٔ اساتید',T(f.teacherEarned),'مجموع سهم ثبت‌شدهٔ جلسات این ماه؛ جدا از تخصیص وصولی')}
+ ${line('تسویهٔ ثبت‌شدهٔ اساتید',T(f.teacherSettled),'بر مبنای تاریخ ثبت تسویه')}
+ ${line('حقوق منشی',f.expenseDetail.secretaryCount?T(f.expenseDetail.secretary):'ثبت نشده')}
+ ${line('سایر هزینه‌ها',T(f.expenseDetail.other))}
+ ${line('هزینه‌های ثبت‌شده',T(f.expenses),'حقوق منشی و سایر هزینه‌ها')}
+ ${line('سود خالص آموزشگاه · نتیجهٔ نقدی آموزشگاه (واقعی)',T(f.cashResult),'سهم ۴۰٪ منهای کل هزینه‌های ثبت‌شده؛ سهم اساتید دوباره کم نمی‌شود',f.cashResult<0?'neg strong':'strong')}
  ${k===m.current?line('پیش‌بینی پایان ماه',T(Math.round(endCash*0.4)-f.expenses),`فرض: باقی‌ماندهٔ شهریه با نرخ وصول ${ml(m.prevKey(k))} (${pct(prevRate)}) وصول شود · پیش‌بینی است، نه وصول`,'forecast'):''}
- </table></div>
+ </table><h3 class="cc-sub">ریز دسته‌های هزینهٔ ${ml(k)}</h3><table class="cc-fin">${f.expenseDetail.groups.length?f.expenseDetail.groups.map(g=>line(safe(g.category),T(g.amount),fa(g.count)+' رکورد')).join(''):'<tr><td colspan="2">هزینه‌ای ثبت نشده است.</td></tr>'}${line('جمع هزینه‌ها',T(f.expenses),'','strong')}</table></div>
  <div><h3 class="cc-sub">چرا شهریه نسبت به ${ml(m.prevKey(k))} تغییر کرد؟</h3><table class="cc-fin">
  ${line(ml(m.prevKey(k)),T(b.from))}${line('کلاس‌های جدید',(b.newClasses>=0?'+':'')+T(b.newClasses),fa(b.newCount)+' کلاس')}${line('کلاس‌های ادامه‌نیافته',T(b.ended),fa(b.endedCount)+' کلاس')}${line('تعداد جلسه‌ها (هفتهٔ پنجم و …)',T(b.sessions))}${line('تغییر قیمت جلسه',T(b.price))}${line('تغییر تخفیف و اعتبار',T(b.discount))}${line(ml(k),T(b.to),'','strong')}
  </table>${mt?`<h3 class="cc-sub">تا امروز (${fa(mt.day)} روز اول ماه) در برابر همین بازه در ماه قبل</h3><table class="cc-fin">${line('شهریهٔ جلسه‌های گذشته',`${T(mt.now.plannedToDate)} <small>در برابر ${T(mt.before.plannedToDate)}</small>`)}${line('جلسه‌های برگزارشده',`${fa(mt.now.held)} <small>در برابر ${fa(mt.before.held)}</small>`)}${line('غیبت‌ها',`${fa(mt.now.absent)} <small>در برابر ${fa(mt.before.absent)}</small>`)}</table><p class="cc-note">زمان دقیق وصول ثبت نمی‌شود، پس مقایسهٔ «تا امروز» برای وصولی ممکن نیست.</p>`:''}</div></div>
@@ -160,7 +164,7 @@ function review(m){
  ${open?`<p class="cc-alert">${ml(k)} هنوز تمام نشده است؛ نرخ وصول و هزینه‌ها تا پایان ماه قطعی نیستند و در مقایسه نیامده‌اند. ارقام زیر وضعیت تا امروز است.</p>`:''}<div class="cc-grid2"><div><h4>بهتر شد</h4>${better.length?`<ul class="cc-list">${better.map(x=>`<li>${x[0]}: ${fmt(x[2],x[4])} ← <b class="up">${fmt(x[1],x[4])}</b></li>`).join('')}</ul>`:'<p class="ov-empty">—</p>'}</div>
  <div><h4>بدتر شد</h4>${worse.length?`<ul class="cc-list">${worse.map(x=>`<li>${x[0]}: ${fmt(x[2],x[4])} ← <b class="down">${fmt(x[1],x[4])}</b></li>`).join('')}</ul>`:'<p class="ov-empty">—</p>'}</div></div>
  <h4>چرا شهریه تغییر کرد</h4><p>${why.length?why.join('؛ ')+'.':'تغییری ثبت نشده است.'}</p>
- <h4>ارقام مالی ${ml(k)}</h4><p>برنامه‌ریزی‌شده ${T(f.planned)} · وصول‌شده ${T(f.collected)} (${pct(f.collectionRate)}) · معوق ${T(f.overdue)} · سهم آموزشگاه ${T(f.academyCash)} · هزینه ${T(f.expenses)} · نتیجهٔ نقدی <b>${T(f.cashResult)}</b></p>
+ <h4>ارقام مالی ${ml(k)}</h4><p>برنامه‌ریزی‌شده ${T(f.planned)} · وصول‌شده ${T(f.collected)} (${pct(f.collectionRate)}) · معوق ${T(f.overdue)} · سهم اساتید ${T(f.teacherShare)} · سهم آموزشگاه ${T(f.academyCash)} · حقوق منشی ${f.expenseDetail.secretaryCount?T(f.expenseDetail.secretary):'ثبت نشده'} · سایر هزینه‌ها ${T(f.expenseDetail.other)} · کل هزینه‌ها ${T(f.expenses)} · سود خالص <b>${T(f.cashResult)}</b></p>
  <h4>نیازمند توجه فوری</h4><p>${acts[0]?safe(acts[0].title)+' — '+acts[0].next:'موردی نیست.'}</p>
  <h4>سه اقدام پیشنهادی برای ماه بعد</h4><ol>${acts.slice(0,3).map(a=>`<li><b>${safe(a.title)}</b>: ${a.next}</li>`).join('')||'<li>موردی نیست.</li>'}</ol>
  <p class="cc-note">همهٔ ارقام از سوابق ثبت‌شده در پرتال محاسبه شده‌اند. ${m.issues.length?fa(m.issues.length)+' هشدار کیفیت داده در بخش «کیفیت داده» آمده است.':''}</p></div>
@@ -244,11 +248,33 @@ function subjectChart(m){
   <div class="cc-hbar" data-tip="${safe(x.name)} · ${ml(k)}: ${T(x.planned)}"><i style="--w:${x.planned/max*100}%;background:${C.now}"></i><em>${short(x.planned)}</em></div></div>`}).join('')}</section>`;
 }
 
+function financeSummary(m){
+ const k=S.month||m.current,f=m.fig(k),d=f.expenseDetail,p=m.fig(m.prevKey(k));
+ const choices=m.months.filter(x=>x<=m.current||x===k);
+ const full=(n)=>T(n);
+ const tile=(label,value,foot,kind='')=>`<article class="cc-money-tile ${kind}"><span>${label}</span><strong>${value}</strong><small>${foot}</small></article>`;
+ const previous=p.cashResult,delta=f.cashResult-previous,hasPrev=m.months.includes(m.prevKey(k));
+ const netNote=hasPrev&&k!==m.current?`${delta>=0?'افزایش':'کاهش'} ${full(Math.abs(delta))} نسبت به ماه قبل`:'سهم آموزشگاه منهای هزینه‌های ثبت‌شده';
+ return `<section class="ov-card cc-money" aria-label="خلاصه مالی مدیریت">
+  <div class="cc-money-head"><div><span class="ov-eyebrow">حساب و کتاب آموزشگاه</span><h2>خلاصه مالی ${ml(k)}</h2><p>${k===m.current?'تا امروز · فقط مبالغ ثبت‌شده':'گزارش ماه انتخاب‌شده'}؛ همهٔ مبالغ به تومان</p></div>
+  <label class="cc-month-select">ماه گزارش <select aria-label="ماه خلاصه مالی" onchange="hzCC.month(this.value)">${choices.map(x=>`<option value="${x}" ${x===k?'selected':''}>${ml(x)}</option>`).join('')}</select></label></div>
+  <div class="cc-money-grid">
+   ${tile('سود خالص آموزشگاه',full(f.cashResult),netNote,f.cashResult<0?'cc-profit is-loss':'cc-profit')}
+   ${tile('سهم آموزشگاه · ۴۰٪',full(f.academyCash),'از شهریهٔ وصول‌شده؛ پیش از هزینه‌ها','cc-academy')}
+   ${tile('هزینه اساتید · سهم ۶۰٪',full(f.teacherShare),`دستمزد ثبت‌شدهٔ جلسات: ${full(f.teacherEarned)}`)}
+   ${tile('حقوق منشی',d.secretaryCount?full(d.secretary):'ثبت نشده',d.secretaryCount?`${fa(d.secretaryCount)} هزینهٔ ثبت‌شده`:'در هزینه‌های این ماه رکوردی نیست')}
+   ${tile('سایر هزینه‌های آموزشگاه',full(d.other),`مجموع هزینه‌ها: ${full(f.expenses)}`)}
+   ${tile('کل شهریهٔ وصول‌شده',full(f.collected),`برنامه‌ریزی‌شده: ${full(f.planned)}`)}
+  </div>
+  <div class="cc-money-equation"><span>نحوهٔ محاسبهٔ سود خالص</span><b>${full(f.academyCash)} <i>−</i> ${full(f.expenses)} <i>=</i> ${full(f.cashResult)}</b><small>سهم اساتید قبلاً از کل وصولی جدا شده؛ دوباره از سود کم نمی‌شود. حقوق منشی در هزینه‌ها منظور شده است؛ هزینهٔ ثبت‌نشده در این محاسبه نیست.</small></div>
+  <div class="cc-money-bottom"><span>تسویهٔ ثبت‌شدهٔ اساتید در ${ml(k)}: <b>${full(f.teacherSettled)}</b><small>بر اساس تاریخ ثبت تسویه، نه ماه تدریس</small></span><button class="cc-fin-detail" onclick="hzCC.financeDetails()">ریز درآمد و هزینه‌ها</button><button onclick="newExpense()">ثبت هزینه</button><button onclick="go('teachers')">تسویه با اساتید</button></div>
+  ${!d.secretaryCount?'<p class="cc-money-warning">حقوق منشی این ماه ثبت نشده است. سود خالص فقط بر اساس هزینه‌های موجود محاسبه شده و ممکن است کامل نباشد.</p>':''}
+  </section>`;
+}
 function commandCenter(){
  const m=build(),acts=actions(m),cur=m.fig(m.current),prev=m.fig(m.prevKey(m.current));
  const P=Object.fromEntries(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Tehran'}).formatToParts(new Date(m.today+'T12:00:00Z')).map(x=>[x.type,x.value]));
  const t=m.todayRows,unpaid=t.filter(x=>!x.paid).length,marked=t.filter(x=>x.session&&x.session.status!=='scheduled').length;
- const prevRate=prev.collectionRate,endCash=Math.round((cur.collected+(prevRate!=null?Math.round((cur.overdue+cur.upcoming)*prevRate):0))*0.4)-cur.expenses;
  const learners=new Set(m.rows.filter(r=>r.month===m.current&&!r.draft&&!r.archived).map(r=>r.learner)).size;
  const shown=S.showAll?acts:acts.slice(0,3);
  const tabs=[['follow','پیگیری هنرجو',m.follow.length],['finance','مالی'],['schedule','برنامه و ظرفیت'],['perf','اساتید و رشته‌ها'],['review','مرور ماهانه'],['quality','کیفیت داده',m.issues.length]];
@@ -257,16 +283,16 @@ function commandCenter(){
  return `<section class="ov cc${anim?' cc-anim':''}">
  <div class="ov-head" role="banner"><div><span class="ov-eyebrow">${safe(`${P.weekday} ${P.day} ${P.month} ${P.year}`)}</span><h1>مرکز مدیریت آموزشگاه</h1>${brief(m,acts)}</div>
   <div class="ov-actions"><button class="primary" onclick="newStudent()">+ هنرجوی جدید</button><button onclick="newPayment()">ثبت دریافت</button><button onclick="newExpense()">ثبت هزینه</button><button class="ov-offline" onclick="document.getElementById('hz-offline')?.click()" title="ثبت حضور و غیاب، پرداخت و هزینه بدون اینترنت">⇅ حالت آفلاین</button></div></div>
- <div class="ov-kpis cc-kpis">
-  ${kpi('وصول‌شدهٔ '+ml(m.current),short(cur.collected)+'<small>تومان</small>',`<span class="ov-meter"><i style="width:${cur.planned?Math.min(100,cur.collected/cur.planned*100):0}%"></i></span>${pct(cur.collectionRate)} از ${short(cur.planned)} برنامه‌ریزی‌شده`,'فقط رسید تأییدشده و جلسهٔ علامت‌خورده به‌عنوان پرداخت‌شده','lead')}
+ ${financeSummary(m)}
+ <div class="cc-ops-caption">وضعیت عملیاتی امروز · ${ml(m.current)}</div>
+ <div class="ov-kpis cc-kpis cc-ops-kpis">
   ${kpi('معوق تا امروز',short(cur.overdue)+'<small>تومان</small>',`سررسید آینده ${short(cur.upcoming)}`,'جلسه‌های گذشته یا امروز بدون پرداخت',cur.overdue?'warnk':'')}
-  ${kpi('نتیجهٔ نقدی آموزشگاه',short(cur.cashResult)+'<small>تومان</small>',`<span class="cc-fc" title="فرض: باقی‌مانده با نرخ وصول ماه قبل (${pct(prevRate)}) وصول شود">پیش‌بینی پایان ماه ${short(endCash)}</span>`,'۴۰٪ وصولی منهای هزینه‌های ثبت‌شده؛ واقعی، نه پیش‌بینی',cur.cashResult<0?'neg':'')}
   ${kpi('هنرجویان',fa(learners)+'<small>نفر</small>',`${fa(cur.classes)} کلاس · ماه قبل ${fa(prev.learners)} نفر`,'هنرجوی چندسازه یک نفر شمرده می‌شود')}
   ${kpi('امروز',fa(t.length)+'<small>کلاس</small>',`${unpaid?`<span class="down">${fa(unpaid)} بدون پرداخت</span> · `:''}حضور ${fa(marked)}/${fa(t.length)}`,'کلاس‌های منتشرشدهٔ امروز')}
  </div>
- <div class="cc-charts cc-charts-top">${trendChart(m)}${progressChart(m)}</div>
  <section class="ov-card cc-actions"><div class="ov-card-head"><div><span class="ov-eyebrow">اولویت‌های امروز</span><h2>چه کاری اول؟</h2></div><span class="ov-chip">${fa(acts.length)} مورد</span></div>
   ${acts.length?`<ol>${shown.map(actionCard).join('')}</ol>${acts.length>3?`<button class="cc-more-btn" onclick="hzCC.all()">${S.showAll?'فقط سه اولویت اول':'نمایش '+fa(acts.length-3)+' مورد دیگر'}</button>`:''}`:'<p class="ov-empty">کار فوری‌ای نیست.</p>'}</section>
+ <div class="cc-charts cc-charts-top">${trendChart(m)}${progressChart(m)}</div>
  <div class="cc-charts">${compareChart(m)}${subjectChart(m)}</div>
  <section class="ov-card cc-tabs"><div class="cc-tabbar" role="tablist">${tabs.map(([id,l,n])=>`<button role="tab" aria-selected="${S.tab===id}" class="${S.tab===id?'on':''}" onclick="hzCC.tab('${id}')">${l}${n?` <span>${fa(n)}</span>`:''}</button>`).join('')}</div><div class="cc-tabbody">${body}</div></section>
  ${typeof attendancePanel==='function'?attendancePanel():''}
@@ -287,7 +313,8 @@ window.hzCC={
   const k=hzCC.model().current;tip.hidden=false;tip.innerHTML=`<b>روز ${fa(i)}${d.days[i-1]?' · '+showDay(d.days[i-1]):''}</b><span><i style="background:${C.now}"></i>${ml(k)}: ${a==null?'—':T(a)}</span><span><i style="background:${C.prev}"></i>${ml(hzCC.model().prevKey(k))}: ${b==null?'—':T(b)}</span>`;
   const left=x/W*box.width;tip.style.left=Math.max(0,Math.min(box.width-tip.offsetWidth,left-tip.offsetWidth/2))+'px';},
  hoverEnd(rect){const svg=rect.ownerSVGElement;svg.querySelector('.cc-hover').style.display='none';svg.parentNode.querySelector('.cc-tip').hidden=true;},
- tab(t){S.tab=t;render();}, month(k){S.month=k;render();}, perf(b){S.perfBy=b;render();}, follow(k){S.followKind=k;render();},
+ financeDetails(){S.tab='finance';render();requestAnimationFrame(()=>document.querySelector('.cc-tabs')?.scrollIntoView({behavior:'smooth',block:'start'}));},
+ tab(t){S.tab=t;render();}, month(k){S.month=k;S.breakEven=null;render();}, perf(b){S.perfBy=b;render();}, follow(k){S.followKind=k;render();},
  open(id){S.open=S.open===id?null:id;render();}, all(){S.showAll=!S.showAll;render();}, heat(d,h){S.heat=S.heat&&S.heat[0]===d&&S.heat[1]===h?null:[d,h];render();},
  scenario(sub,n){if(sub!=null)S.scenario.subject=sub;if(n!=null)S.scenario.n=Number(n);render();},
  breakEven(v){S.breakEven=Math.max(0,Number(v)||0);clearTimeout(S.t);S.t=setTimeout(()=>{const el=document.activeElement,pos=el?.selectionStart;render();const i=document.querySelector('.cc input[type=number]');if(i){i.focus();}},350);},

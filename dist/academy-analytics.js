@@ -95,19 +95,36 @@ function compute(input, opts = {}) {
     r.due = due; }
 
   // ---------------------------------------------------------------- per month figures
-  const monthKeys = [...new Set([...rows.map(r => r.month), ...looseCash.map(p => p.month), current].filter(Boolean))].sort((a, b) => keyIndex(a) - keyIndex(b));
   const expenses = (input.expenses || []).map(e => ({ ...e, month: monthOfDay(tehranDay(e.expense_date)) }));
   const payroll = input.payroll || [];
+  const payrollMonth = p => monthOfDay(tehranDay(p.created_at));
+  const monthKeys = [...new Set([...rows.map(r => r.month), ...looseCash.map(p => p.month), ...expenses.map(e => e.month), ...payroll.map(payrollMonth), current].filter(Boolean))].sort((a, b) => keyIndex(a) - keyIndex(b));
+  const categoryName = c => String(c || 'بدون دسته‌بندی').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s]+/g,' ').trim();
+  function expenseBreakdown(k) {
+    const entries = expenses.filter(e => e.month === k);
+    const categories = new Map();
+    for (const e of entries) {
+      const name = categoryName(e.category), group = categories.get(name) || { category: name, amount: 0, count: 0 };
+      group.amount += Number(e.amount || 0); group.count++; categories.set(name, group);
+    }
+    const groups = [...categories.values()].sort((a,b) => b.amount-a.amount);
+    const secretary = groups.find(g => g.category === 'حقوق منشی');
+    const total = sum(groups, 'amount');
+    return { groups, total, count: entries.length, secretary: secretary?.amount || 0,
+      secretaryCount: secretary?.count || 0, other: total - (secretary?.amount || 0) };
+  }
   function monthFigures(k) {
     const list = rows.filter(r => r.month === k && !r.draft), drafts = rows.filter(r => r.month === k && r.draft);
     const loose = looseCash.filter(p => p.month === k && p.purpose !== 'opening_debt');
     const planned = sum(list, 'planned'), collected = sum(list, 'collected') + sum(loose, p => Number(p.amount || 0));
-    const spend = sum(expenses.filter(e => e.month === k), e => Number(e.amount || 0));
+    const expenseDetail = expenseBreakdown(k), spend = expenseDetail.total;
+    const teacherEarned = sum(sessions.filter(c => monthOfDay(c.day) === k && ['completed','absent'].includes(c.status)), c => Number(c.teacher_share || 0));
+    const teacherSettled = sum(payroll.filter(p => payrollMonth(p) === k), p => Number(p.amount || 0));
     const academyCash = round(collected * ACADEMY_SHARE);
     const overdue = sum(list, 'overdue'), upcoming = sum(list, 'upcoming');
     return { key: k, info: monthInfo(k), classes: list.length, drafts: drafts.length, learners: new Set(list.map(r => r.learner)).size,
       planned, collected, due: Math.max(0, planned - sum(list, 'collected')), overdue, upcoming, discount: sum(list, 'discountAmount'), credit: sum(list, 'credit'),
-      teacherShare: collected - academyCash, academyCash, expenses: spend, cashResult: academyCash - spend,
+      teacherShare: collected - academyCash, teacherEarned, teacherSettled, academyCash, expenses: spend, expenseDetail, cashResult: academyCash - spend,
       collectionRate: planned ? sum(list, 'collected') / planned : null, rows: list };
   }
   const figures = new Map(monthKeys.map(k => [k, monthFigures(k)]));
@@ -229,6 +246,8 @@ function compute(input, opts = {}) {
   const draftsNow = current ? rows.filter(r => r.month === current && r.draft) : [];
   if (draftsNow.length) issue('draft', `${draftsNow.length} شهریهٔ ${current} منتشر نشده و در جمع‌ها حساب نشد.`, draftsNow.map(r => r.student.id));
   if (!payroll.length && liabilities.length) issue('payroll', 'هیچ تسویه‌ای با اساتید ثبت نشده؛ کل سهم اساتید بدهی باز نشان داده می‌شود.');
+  if (payroll.some(p => !payrollMonth(p))) issue('payroll-date', 'تاریخ برخی تسویه‌های اساتید خارج از تقویم ثبت‌شده یا نامشخص است؛ این موارد فقط در ماندهٔ کلی اساتید حساب شده‌اند.');
+  if (expenses.some(e => !e.month)) issue('expense-date', 'تاریخ بعضی هزینه‌ها در تقویم ماهانه پیدا نشد؛ آن‌ها را در گزارش هزینه‌ها بررسی کنید.');
   if (!(input.receipts || []).length && !(input.payments || []).length) issue('cash-source', 'وصولی‌ها فقط از علامت «پرداخت‌شده» در جدول شهریه آمده‌اند (رسید یا پرداخت ثبت‌شده‌ای نیست)؛ تاریخ دقیق وصول معلوم نیست.');
 
   // Day-by-day running totals of one month, by the date of each session (not the payment date, which is not recorded):

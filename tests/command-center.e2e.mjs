@@ -11,7 +11,9 @@ const p = await page({ width: 1366, height: 900 });
 const writes = m.log.length;
 check('opens on the command center', await p.locator('.cc h1').innerText() === 'مرکز مدیریت آموزشگاه');
 check('daily brief names today\'s classes and overdue tuition', /امروز .* کلاس دارید/.test(await p.locator('.cc-brief').innerText()) && /سررسید شده/.test(await p.locator('.cc-brief').innerText()));
-check('five KPIs on the first screen', await p.locator('.cc-kpis .ov-kpi').count() === 5);
+check('six essential financial figures and three operational KPIs', await p.locator('.cc-money-tile').count() === 6 && await p.locator('.cc-kpis .ov-kpi').count() === 3);
+check('financial overview labels and recorded secretary cost are visible', await p.locator('.cc-money').innerText().then(txt=>['سود خالص آموزشگاه','سهم آموزشگاه','هزینه اساتید','حقوق منشی','سایر هزینه‌های آموزشگاه','کل شهریه','۱۸٬۰۰۰٬۰۰۰'].every(x=>txt.includes(x))));
+check('financial tiles match exact model', await p.evaluate(()=>{const m=hzCC.model(),f=m.fig(m.current);return document.querySelector('.cc-profit strong').textContent.includes(money(f.cashResult)) && f.expenseDetail.secretary===18000000;}));
 const top = await p.locator('.cc-kpis').boundingBox(); check('KPIs and first action above the fold', top.y + top.height < 900 && (await p.locator('.cc-action').first().boundingBox()).y < 1100);
 check('exactly three actions until asked for more', await p.locator('.cc-action').count() === 3);
 const model = await p.evaluate(() => { const m = hzCC.model(), f = m.fig(m.current); return { planned: f.planned, collected: f.collected, overdue: f.overdue, classes: f.classes, learners: f.learners, dup: m.issues.some(i => i.kind === 'duplicate'), withdrawals: m.withdrawals.length }; });
@@ -63,7 +65,7 @@ check('no page errors (desktop)', !p.errors.length, p.errors.join(' | '));
 // phone
 const ph = await page({ width: 390, height: 844 });
 check('phone: no horizontal overflow', await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-check('phone: KPIs and actions visible', await ph.locator('.cc-kpis .ov-kpi').count() === 5 && await ph.locator('.cc-action').first().isVisible());
+check('phone: KPIs and actions visible', await ph.locator('.cc-money-tile').count() === 6 && await ph.locator('.cc-kpis .ov-kpi').count() === 3 && await ph.locator('.cc-action').first().isVisible());
 check('no page errors (phone)', !ph.errors.length, ph.errors.join(' | '));
 // roles: the command center is the admin's only
 const sec = await page({ width: 1366, height: 900 }, 'secretary');

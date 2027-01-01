@@ -136,3 +136,22 @@ test('daily running totals follow session dates; drafts excluded; future days fl
   assert.equal(at('2027-01-20').cumPlanned, 5 * 500000);        // the draft row adds nothing
   assert.equal(at('2027-01-06').future, false); assert.equal(at('2027-01-07').future, true);
 });
+
+test('finance summary separates 60/40 allocations, secretary, other expenses and actual settlements', () => {
+ const m = run({students:[cls('a')], tuition:[row('r1','a','1405/10',DEY,[true,true,true,true,true],{session_price:1000000})],
+ expenses:[{category:'حقوق منشی',amount:400000,expense_date:'2026-12-25'},{category:'حقوق منشي',amount:100000,expense_date:'2026-12-26'},{category:'اجاره',amount:300000,expense_date:'2026-12-25'},{category:'برق',amount:50000,expense_date:'2026-12-01'}],
+ sessions:[{id:'ss',student_id:'a',starts_at:'2026-12-22T14:00:00Z',status:'completed',teacher_share:600000}],
+ payroll:[{teacher_id:'t1',amount:200000,created_at:'2026-12-24T09:30:00Z'},{teacher_id:'t1',amount:150000,created_at:'2026-12-01T09:30:00Z'}]});
+ const f=m.fig('1405/10');
+ assert.equal(f.collected,5000000);assert.equal(f.teacherShare,3000000);assert.equal(f.academyCash,2000000);
+ assert.equal(f.expenseDetail.secretary,500000);assert.equal(f.expenseDetail.secretaryCount,2);assert.equal(f.expenseDetail.other,300000);
+ assert.equal(f.expenses,800000);assert.equal(f.cashResult,1200000);
+ assert.equal(f.teacherEarned,600000);assert.equal(f.teacherSettled,200000);
+ assert.equal(m.fig('1405/09').expenseDetail.secretaryCount,0);assert.equal(m.fig('1405/09').teacherSettled,150000);
+ assert.ok(m.months.includes('1405/09'));
+});
+test('loss and missing salary remain distinct, payroll is not deducted twice', () => {
+ const m=run({students:[cls('a')],tuition:[row('r','a','1405/10',DEY,[true,false,false,false,false])],
+ expenses:[{category:'اجاره',expense_date:'2026-12-25',amount:400000}],payroll:[{teacher_id:'t1',amount:300000,created_at:'2026-12-26T09:30:00Z'}]});
+ const f=m.fig('1405/10');assert.equal(f.expenseDetail.secretaryCount,0);assert.equal(f.expenseDetail.other,400000);assert.equal(f.cashResult,-200000);assert.equal(f.teacherSettled,300000);
+});
